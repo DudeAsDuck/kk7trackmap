@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>kk7trackmap – Alps Print Tool</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+  <div id="app">
+    <div id="map"></div>
+
+    <div id="print-frame" aria-hidden="true">
+      <div class="frame-border">
+        <div class="frame-label" id="frameLabel">A4 quer · 150 dpi</div>
+      </div>
+    </div>
+
+    <aside id="panel">
+      <div class="brand">
+        <div class="brand-title">kk7trackmap</div>
+        <div class="brand-sub">Alpen · Flugspuren · Dark Print</div>
+        <div class="version">v3 · Default A4 / 150 dpi</div>
+      </div>
+
+      <div class="group">
+        <label class="label">Format</label>
+        <div class="row">
+          <select id="format">
+            <option value="A1">A1</option>
+            <option value="A2">A2</option>
+            <option value="A3">A3</option>
+            <option value="A4" selected>A4</option>
+            <option value="custom">Custom</option>
+          </select>
+          <select id="orientation">
+            <option value="landscape" selected>Quer</option>
+            <option value="portrait">Hoch</option>
+          </select>
+        </div>
+        <div class="row custom-size" id="customSizeRow">
+          <input type="number" id="customW" min="50" max="2000" value="841" title="Breite mm">
+          <span class="x">×</span>
+          <input type="number" id="customH" min="50" max="2000" value="594" title="Höhe mm">
+          <span class="unit">mm</span>
+        </div>
+      </div>
+
+      <div class="group">
+        <label class="label">DPI</label>
+        <div class="row">
+          <select id="dpi">
+            <option value="150" selected>150 dpi</option>
+            <option value="200">200 dpi</option>
+            <option value="300">300 dpi</option>
+          </select>
+          <div class="hint" id="pxHint"></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <label class="label">Farbpalette (Tracks)</label>
+        <div class="palettes">
+          <button class="palette" data-palette="A" id="palA">
+            <span class="swatch swatch-a"></span>
+            <span>A Alpenglühen</span>
+          </button>
+          <button class="palette" data-palette="B" id="palB">
+            <span class="swatch swatch-b"></span>
+            <span>B Gletscher</span>
+          </button>
+          <button class="palette active" data-palette="C" id="palC">
+            <span class="swatch swatch-c"></span>
+            <span>C Amber (Heat)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="group">
+        <label class="label">Ansicht</label>
+        <div class="row wrap">
+          <label class="check"><input type="checkbox" id="showTerrain" checked> Terrain/Hillshade</label>
+          <label class="check"><input type="checkbox" id="showTracks" checked> Tracks</label>
+          <label class="check"><input type="checkbox" id="showFrame" checked> Druckrahmen</label>
+        </div>
+                <div class="row">
+          <label class="label small">Track-Intensität</label>
+          <input type="range" id="trackIntensity" min="40" max="180" value="100">
+        </div>
+        <div class="row">
+          <label class="label small">Schwache Spuren ausblenden</label>
+          <input type="range" id="minDensity" min="0" max="40" value="10">
+        </div>
+      </div>
+
+      <div class="group">
+        <label class="label">Export</label>
+        <div class="row">
+          <button class="btn primary" id="exportPng">Export PNG</button>
+          <button class="btn" id="exportPdf">Export PDF</button>
+        </div>
+        <div class="row">
+          <button class="btn subtle" id="copyConfig">Render-Config kopieren</button>
+        </div>
+        <div class="progress" id="progressWrap">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="status" id="status">Bereit.</div>
+      </div>
+
+      <div class="group small muted">
+        <div><strong>Hinweis:</strong> Große Formate mit hoher DPI können im Browser an Speichergrenzen stoßen. Nutze in dem Fall den lokalen Python-Renderer mit der kopierten Config.</div>
+        <div class="meta" id="metaInfo"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="app.js?v=3"></script>
+</body>
+</html>
+
+
+
+

@@ -1,0 +1,11 @@
+﻿{
+  "bbox": [5.8, 44.5, 14.4, 48.6],
+  "format": "A4",
+  "orientation": "landscape",
+  "width_mm": 297,
+  "height_mm": 210,
+  "dpi": 150,
+  "palette": "C",
+  "min_density": 0.10,
+  "zoom": 10
+}

@@ -1,0 +1,10 @@
+﻿# output / cache / env
+out/
+cache/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+node_modules/
