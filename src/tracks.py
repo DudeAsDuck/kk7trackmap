@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import math
+from pathlib import Path
 from typing import Tuple
 
 import numpy as np
@@ -65,7 +66,13 @@ def fetch_skyways_mask(bbox: Tuple[float, float, float, float], zoom: int, fetch
         for tx in range(tx0, tx1 + 1):
             url = skyways_url_xyz(tx, ty, zoom)
             cache_path = cache_dir / f"{tx}_{ty}.png"
-            data = fetcher.fetch(url, cache_path)
+            # Prefer mirrored static tiles shipped with /web (avoids kk7 origin blocks/downtime)
+            tms_y = (2 ** zoom - 1) - ty
+            mirror = Path(__file__).resolve().parent.parent / "web" / "tiles" / "skyways_all_all" / str(zoom) / str(tx) / f"{tms_y}.png"
+            if mirror.exists() and mirror.stat().st_size > 0:
+                data = mirror.read_bytes()
+            else:
+                data = fetcher.fetch(url, cache_path)
             if data is None:
                 continue
             img = Image.open(io.BytesIO(data)).convert("RGBA")
@@ -84,17 +91,68 @@ def fetch_skyways_mask(bbox: Tuple[float, float, float, float], zoom: int, fetch
     return canvas, (x0, y0, x1, y1)
 
 
+def _box_blur2d(a: np.ndarray, radius: int = 1, passes: int = 2) -> np.ndarray:
+    """Small box blur using integral image (no scipy dependency)."""
+    out = a.astype(np.float32)
+    h, w = out.shape
+    for _ in range(passes):
+        pad = radius
+        p = np.pad(out, ((pad, pad), (pad, pad)), mode="edge")
+        ii = np.pad(p, ((1, 0), (1, 0)), mode="constant").astype(np.float32)
+        ii = ii.cumsum(axis=0).cumsum(axis=1)
+        y0 = np.arange(0, h)
+        y1 = y0 + 2 * pad + 1
+        x0 = np.arange(0, w)
+        x1 = x0 + 2 * pad + 1
+        S = ii[y1[:, None], x1[None, :]] - ii[y0[:, None], x1[None, :]] - ii[y1[:, None], x0[None, :]] + ii[y0[:, None], x0[None, :]]
+        out = S / float((2 * pad + 1) * (2 * pad + 1))
+    return out
+
+
+def _local_norm(raw: np.ndarray) -> np.ndarray:
+    """Dynamic normalization field so dense overlap areas do not all go white."""
+    h, w = raw.shape
+    step = max(1, min(h, w) // 96)
+    sh = max(8, (h + step - 1) // step)
+    sw = max(8, (w + step - 1) // step)
+    small = np.zeros((sh, sw), dtype=np.float32)
+    counts = np.zeros((sh, sw), dtype=np.float32)
+    ys = np.clip((np.arange(h) * sh // h), 0, sh - 1)
+    xs = np.clip((np.arange(w) * sw // w), 0, sw - 1)
+    for y in range(h):
+        yy = ys[y]
+        row = raw[y]
+        np.add.at(small[yy], xs, row)
+        np.add.at(counts[yy], xs, 1.0)
+    small = np.divide(small, np.maximum(counts, 1.0))
+    blurred = _box_blur2d(small, radius=1, passes=2)
+    nz = blurred[blurred > 0.001]
+    p95 = float(np.percentile(nz, 95)) if nz.size else 0.2
+    p95 = max(0.08, p95)
+    norm_small = np.maximum(0.10, p95 * 0.55 + blurred * 1.35)
+    gy = (np.arange(h) * (sh - 1) / max(1, h - 1)).astype(np.float32)
+    gx = (np.arange(w) * (sw - 1) / max(1, w - 1)).astype(np.float32)
+    y0 = np.floor(gy).astype(np.int32); y1 = np.clip(y0 + 1, 0, sh - 1); ty = (gy - y0)[:, None]
+    x0 = np.floor(gx).astype(np.int32); x1 = np.clip(x0 + 1, 0, sw - 1); tx = (gx - x0)[None, :]
+    a = norm_small[y0[:, None], x0[None, :]]
+    b = norm_small[y0[:, None], x1[None, :]]
+    c = norm_small[y1[:, None], x0[None, :]]
+    d = norm_small[y1[:, None], x1[None, :]]
+    return (a * (1 - tx) * (1 - ty) + b * tx * (1 - ty) + c * (1 - tx) * ty + d * tx * ty).astype(np.float32)
+
+
 def recolor_tracks(
     skyways_rgba: np.ndarray,
     palette: str = "A",
     intensity: float = 1.0,
-    gamma: float = 0.60,
+    gamma: float = 0.78,
     min_density: float = 0.10,
 ) -> np.ndarray:
     """Convert kk7 skyways tile RGBA to a recolored RGBA heatmap for dark basemap.
 
-    Heatmap is driven by COLOR (rare=deep red/orange, frequent=hot orange/white) while
+    Heatmap is driven by COLOR (rare=deep, frequent=hot, peak=white) while
     preserving the original line alpha for sharp, kk7-like track definition.
+    Uses a dynamic local normalization so dense overlap areas do not all turn white.
     Pixels below min_density are dropped to suppress stray single tracks.
     """
     pal = PALETTES.get(palette.upper(), PALETTES["A"])
@@ -107,12 +165,16 @@ def recolor_tracks(
     raw = np.maximum(alpha, lum)
     strength = np.clip(raw * float(intensity), 0.0, 1.0)
 
-    # Heatmap via COLOR, not fat alpha: rare -> deep red/orange, frequent -> white
-    t = np.power(strength, float(gamma))
+    # Dynamic heatmap: adapt threshold to local overlap density
+    norm = _local_norm(raw)
+    adaptive = np.clip(strength / (norm + 0.12), 0.0, 1.0)
+
+    # Color curve: keep midtones colorful; white only near true local peaks
+    t = np.power(adaptive, float(gamma))
     color = _interp_palette(pal["stops"], t) / 255.0
 
     # Keep alpha close to original for crisp edges; small boost only for very dense spots
-    out_a = np.clip(alpha * (0.85 + 0.35 * t), 0.0, 1.0)
+    out_a = np.clip(alpha * (0.80 + 0.28 * t), 0.0, 1.0)
 
     out = np.zeros_like(arr)
     out[..., :3] = color

@@ -1,7 +1,7 @@
 # kk7trackmap — Projekt-Kontext & Handover
 
 > Diese Datei enthält den vollständigen Kontext zum Projekt, damit alle Entscheidungen, Defaults,
-> Datenquellen und Bedienhinweise jederzeit an einem Ort nachlesbar sind. Stand: 25.12.2026 (v3).
+> Datenquellen und Bedienhinweise jederzeit an einem Ort nachlesbar sind. Stand: 27.12.2026 (v5).
 > Kurzanleitung für die tägliche Nutzung steht in `README.md`.
 
 ---
@@ -42,7 +42,7 @@ zum Drucken – plus ein einfaches **Web-Auswahltool** zur Ausschnittswahl und z
 - Projekt ist **privat / nicht-kommerziell**; jede Weiterverbreitung abgeleiteter Karten muss die
   kk7-Lizenz beachten.
 
-## 4. Aktuelle Defaults (Stand v3)
+## 4. Aktuelle Defaults (Stand v5)
 
 | Einstellung | Wert |
 |---|---|
@@ -71,15 +71,17 @@ zum Drucken – plus ein einfaches **Web-Auswahltool** zur Ausschnittswahl und z
 ```
 C:\repos\kk7 map\
   web\
-    index.html        # UI (Format/DPI/Palette/Filter/Export), Defaults A4+150, Cache-Buster ?v=3
+    index.html        # UI (Format/DPI/Palette/Filter/Export), Defaults A4+150, Cache-Buster ?v=5
     style.css         # Dark-UI, Rahmen, Paletten-Swatches, Versionslabel
     app.js            # Leaflet-Karte, Hillshade, Track-Recolor, Druckrahmen, PNG/PDF-Export, Config-Export
+    tiles/skyways_all_all/  # statischer kk7-Tile-Mirror (z6?z11, Default-BBox)
   src\
     __init__.py
     build_poster.py   # CLI + Pipeline: BBox/Aspect/Auto-Zoom, Terrain, Tracks, Compositing, PNG/PDF/Preview/Config
     tiles.py          # Tile-Mathematik, kk7-TMS + Terrarium-URLs, Cache, Fetcher
     terrain.py        # DEM-Dekodierung, Hillshade, dunkle Terrain-Palette, m/px
-    tracks.py         # Paletten A/B/C, recolor_tracks, composite_over, fetch_skyways_mask
+    tracks.py         # Paletten A/B, dynamische Heatmap, recolor_tracks, composite_over, fetch_skyways_mask
+    fetch_kk7_tiles.py # l?dt den statischen Tile-Mirror nach web/tiles/
   serve-nocache.py    # lokaler No-Cache-Dev-Server für web/ auf Port 8000
   start-web.cmd       # 1-Klick-Start Web-Tool (Python finden, Server starten, Browser öffnen)
   render-poster.cmd   # 1-Klick-Start Python-Renderer (venv + pip + python -m src.build_poster %*)
@@ -105,7 +107,7 @@ Repo: `https://github.com/DudeAsDuck/kk7trackmap.git`
 ### Python-Renderer (garantierte Druckqualität)
 ```bat
 render-poster.cmd
-render-poster.cmd --format A1 --dpi 300 --palette C --pdf
+render-poster.cmd --format A1 --dpi 300 --palette A --pdf
 render-poster.cmd --config render-config.json
 ```
 ```bash
@@ -150,7 +152,7 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
 ## 9. Chronik (was schon entschieden / behoben wurde)
 
 1. Projekt aufgebaut: Web-Tool + Python-Renderer, kk7 TMS + Terrarium DEM, A1/A2/A3/Custom,
-   Paletten A/B/C (C Amber als Default), keine Attribution im Bild.
+   Paletten A/B (A Alpengl?hen als Default, dynamische Heatmap), lokaler kk7-Tile-Mirror, keine Attribution im Bild.
 2. Terrain-Übergänge im Web-Export: DEM-Stitch + Meereshöhe-Füllwert, Hillshade in einem Pass.
 3. Farbthema C auf Rot/Rot-Orange → Orange → Weiß umgestellt (A/B als Heatmap erhalten);
    Schärfe durch farbgetriebene Heatmap statt Glow/Alpha-Boost; Compositing weniger additiv.

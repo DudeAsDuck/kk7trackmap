@@ -182,10 +182,13 @@
 
   // kk7 skyways (TMS) with recolor
   function kk7Urls(z, x, tmsY) {
-    const path = `thermal.kk7.ch/tiles/skyways_all_all/${z}/${x}/${tmsY}.png`;
+    // Prefer local mirrored tiles (works on GitHub Pages without kk7 CORS/down), then direct kk7, then proxy.
+    const base = `tiles/skyways_all_all/${z}/${x}/${tmsY}.png`;
+    const remote = `thermal.kk7.ch/tiles/skyways_all_all/${z}/${x}/${tmsY}.png`;
     return [
-      `https://${path}?src=kk7trackmap`,
-      `https://images.weserv.nl/?url=${encodeURIComponent(path)}&n=-1&default=1`,
+      base,
+      `https://${remote}?src=kk7trackmap`,
+      `https://images.weserv.nl/?url=${encodeURIComponent(remote)}&n=-1&default=1`,
     ];
   }
 
@@ -252,27 +255,96 @@
     ctx.putImageData(data, 0, 0);
   }
 
+  function buildLocalDensity(d, w, h) {
+    // Downscale density to approximate local overlap (dynamic heatmap threshold)
+    const sw = Math.max(8, Math.round(w / 8));
+    const sh = Math.max(8, Math.round(h / 8));
+    const small = new Float32Array(sw * sh);
+    const counts = new Uint16Array(sw * sh);
+    for (let y = 0; y < h; y++) {
+      const sy = Math.min(sh - 1, Math.floor(y * sh / h));
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const a = d[i+3] / 255;
+        if (a <= 0.001) continue;
+        const lum = (0.2126*d[i] + 0.7152*d[i+1] + 0.0722*d[i+2]) / 255;
+        const raw = Math.max(a, lum);
+        const si = sy * sw + Math.min(sw - 1, Math.floor(x * sw / w));
+        small[si] += raw;
+        counts[si]++;
+      }
+    }
+    for (let i = 0; i < small.length; i++) small[i] = counts[i] ? (small[i] / counts[i]) : 0;
+    // box blur passes for smooth local field
+    const blur = (src) => {
+      const out = new Float32Array(src.length);
+      const r = 1;
+      for (let y = 0; y < sh; y++) {
+        for (let x = 0; x < sw; x++) {
+          let sum = 0, n = 0;
+          for (let dy = -r; dy <= r; dy++) {
+            const yy = y + dy; if (yy < 0 || yy >= sh) continue;
+            for (let dx = -r; dx <= r; dx++) {
+              const xx = x + dx; if (xx < 0 || xx >= sw) continue;
+              sum += src[yy * sw + xx]; n++;
+            }
+          }
+          out[y * sw + x] = n ? sum / n : 0;
+        }
+      }
+      return out;
+    };
+    let blurred = blur(small); blurred = blur(blurred);
+    // compute global reference (95th percentile of non-zero)
+    const vals = [];
+    for (let i = 0; i < blurred.length; i++) if (blurred[i] > 0.001) vals.push(blurred[i]);
+    vals.sort((a,b)=>a-b);
+    const p95 = vals.length ? vals[Math.floor(vals.length * 0.95)] : 0.2;
+    return { sw, sh, field: blurred, p95: Math.max(0.08, p95) };
+  }
+
+  function sampleLocal(local, x, y, w, h) {
+    const fx = (x / Math.max(1, w - 1)) * (local.sw - 1);
+    const fy = (y / Math.max(1, h - 1)) * (local.sh - 1);
+    const x0 = Math.floor(fx), y0 = Math.floor(fy);
+    const x1 = Math.min(local.sw - 1, x0 + 1), y1 = Math.min(local.sh - 1, y0 + 1);
+    const tx = fx - x0, ty = fy - y0;
+    const f = local.field;
+    const a = f[y0*local.sw + x0], b = f[y0*local.sw + x1];
+    const c = f[y1*local.sw + x0], dd = f[y1*local.sw + x1];
+    return a*(1-tx)*(1-ty) + b*tx*(1-ty) + c*(1-tx)*ty + dd*tx*ty;
+  }
+
   function recolorImageData(data, paletteKey, intensity, minDensity) {
     const d = data.data;
+    const w = data.width, h = data.height;
     const stops = (PALETTES[paletteKey] || PALETTES.A).stops;
     const minD = clamp(minDensity || 0, 0, 1);
-    for (let i = 0; i < d.length; i += 4) {
-      const a = d[i+3] / 255;
-      if (a <= 0.001) { d[i+3] = 0; continue; }
-      const lum = (0.2126*d[i] + 0.7152*d[i+1] + 0.0722*d[i+2]) / 255;
-      // density from source: preserve the sharp line shape (alpha) like kk7
-      const raw = Math.max(a, lum);
-      if (raw < minD) { d[i] = d[i+1] = d[i+2] = d[i+3] = 0; continue; }
-      let s = raw * intensity;
-      s = clamp(s, 0, 1);
-      // Heatmap via COLOR (not fat alpha): rare = deep red/orange, frequent = white
-      const t = Math.pow(s, 0.60);
-      const col = paletteColor(stops, t);
-      d[i] = col[0];
-      d[i+1] = col[1];
-      d[i+2] = col[2];
-      // Keep alpha close to original for crisp, sharp edges; only slight boost for very dense spots
-      d[i+3] = clamp(a * (0.85 + 0.35 * t) * 255, 0, 255);
+    const local = buildLocalDensity(d, w, h);
+    const p95 = local.p95;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const a = d[i+3] / 255;
+        if (a <= 0.001) { d[i+3] = 0; continue; }
+        const lum = (0.2126*d[i] + 0.7152*d[i+1] + 0.0722*d[i+2]) / 255;
+        // density from source: preserve the sharp line shape (alpha) like kk7
+        const raw = Math.max(a, lum);
+        if (raw < minD) { d[i] = d[i+1] = d[i+2] = d[i+3] = 0; continue; }
+        const s = clamp(raw * intensity, 0, 1);
+        // Dynamic heatmap: normalize by local overlap density so dense areas don't all go white
+        const loc = sampleLocal(local, x, y, w, h);
+        const norm = Math.max(0.10, p95 * 0.55 + loc * 1.35);
+        const adaptive = clamp(s / (norm + 0.12), 0, 1);
+        // color curve: keep midtones colorful; white only near true local peaks
+        const t = Math.pow(adaptive, 0.78);
+        const col = paletteColor(stops, t);
+        d[i] = col[0];
+        d[i+1] = col[1];
+        d[i+2] = col[2];
+        // Keep alpha close to original for crisp, sharp edges; only slight boost for very dense spots
+        d[i+3] = clamp(a * (0.80 + 0.28 * t) * 255, 0, 255);
+      }
     }
     return data;
   }
@@ -446,7 +518,7 @@
         octx.drawImage(terrCanvas, sx, sy, srcW, srcH, 0, 0, outW, outH);
       }
 
-      // ---- Tracks: recolor per tile, draw directly scaled into output ----
+      // ---- Tracks: stitch raw kk7 tiles, then recolor once with dynamic local heatmap ----
       if (wantTracks) {
         const [xWestK, yNorthK] = lonLatToMercPx(nw.lng, nw.lat, trackZoom);
         const [xEastK, ySouthK] = lonLatToMercPx(se.lng, se.lat, trackZoom);
@@ -460,8 +532,10 @@
         let kDone = 0;
         setStatus(`Lade Track-Tiles… (${kTotal} Kacheln, z${trackZoom})`);
 
-        const scaleX = outW / srcWk;
-        const scaleY = outH / srcHk;
+        const rawCanvas = document.createElement('canvas');
+        rawCanvas.width = (ktx1 - ktx0 + 1) * 256;
+        rawCanvas.height = (kty1 - kty0 + 1) * 256;
+        const rctx = rawCanvas.getContext('2d');
         const kTasks = [];
         for (let ty = kty0; ty <= kty1; ty++) for (let tx = ktx0; tx <= ktx1; tx++) kTasks.push({tx,ty});
         let kidx = 0, kErrors = 0, abortTracks = false;
@@ -472,30 +546,35 @@
             const urls = kk7Urls(trackZoom, t.tx, tmsY);
             const img = await fetchImageWithFallback(urls, 9000);
             if (img) {
-              const tmp = document.createElement('canvas');
-              tmp.width = 256; tmp.height = 256;
-              const tctx = tmp.getContext('2d');
-              recolorTrackTile(img, tctx, 256, 256, state.palette, state.trackIntensity, state.minDensity);
-              const dx = (t.tx * 256 - xWestK) * scaleX;
-              const dy = (t.ty * 256 - yNorthK) * scaleY;
-              octx.save();
-              octx.globalCompositeOperation = 'source-over';
-              octx.drawImage(tmp, dx, dy, 256 * scaleX + 0.8, 256 * scaleY + 0.8);
-              octx.restore();
+              rctx.drawImage(img, (t.tx - ktx0) * 256, (t.ty - kty0) * 256);
             } else {
               kErrors++;
               if (kErrors >= 4 && kDone <= kTotal * 0.25) {
                 abortTracks = true;
-                const err = new Error('kk7-Server (thermal.kk7.ch) nicht erreichbar – Spuren konnten nicht geladen werden. Bitte später erneut versuchen.');
+                const err = new Error('kk7-Spuren (lokal oder thermal.kk7.ch) nicht erreichbar – bitte später erneut versuchen.');
                 err.code = 'KK7_UNAVAILABLE';
                 throw err;
               }
             }
             kDone++;
-            setProgress(50 + 45 * (kDone / Math.max(1, kTotal)), true);
+            setProgress(50 + 40 * (kDone / Math.max(1, kTotal)), true);
           }
         });
         await Promise.all(kWorkers);
+
+        setStatus('Berechne dynamische Heatmap…');
+        const sx = xWestK - ktx0 * 256;
+        const sy = yNorthK - kty0 * 256;
+        const trackCanvas = document.createElement('canvas');
+        trackCanvas.width = outW; trackCanvas.height = outH;
+        const tctx = trackCanvas.getContext('2d');
+        tctx.imageSmoothingEnabled = true;
+        tctx.imageSmoothingQuality = 'high';
+        tctx.drawImage(rawCanvas, sx, sy, srcWk, srcHk, 0, 0, outW, outH);
+        const imgData = tctx.getImageData(0, 0, outW, outH);
+        recolorImageData(imgData, state.palette, state.trackIntensity, state.minDensity);
+        tctx.putImageData(imgData, 0, 0);
+        octx.drawImage(trackCanvas, 0, 0);
       }
 
       setProgress(96, true);

@@ -66,6 +66,12 @@ Output goes to `out/` (PNG + preview JPG; PDF optional via `--pdf`).
 | `--zoom` | auto | Force tile zoom (kk7 max native 13) |
 | `--config` | — | JSON config from web tool |
 | `--min-density` | `0.10` | Drop weak stray track pixels below this density (0..1) |
+
+### Refresh mirrored kk7 tiles
+
+```bash
+python -m src.fetch_kk7_tiles --bbox 5.8,44.5,14.4,48.6 --min-zoom 6 --max-zoom 11
+```
 | `--out` | `out/poster_alps.png` | Output path |
 | `--pdf` | off | Also write a PDF |
 
@@ -77,11 +83,13 @@ kk7trackmap/
     index.html
     style.css
     app.js
+    tiles/skyways_all_all/  # mirrored kk7 tiles for z6?z11 (default Alps bbox)
   src/                  # local Python renderer
     build_poster.py
     tiles.py
     terrain.py
     tracks.py
+    fetch_kk7_tiles.py  # refresh the static tile mirror
   serve-nocache.py      # local dev server (no browser caching)
   start-web.cmd         # one-click launcher for the web tool
   render-poster.cmd     # one-click launcher for the Python renderer
