@@ -181,6 +181,30 @@
   const hillLayer = new HillshadeLayer({ opacity: 1.0, maxNativeZoom: 12, maxZoom: 19 }).addTo(map);
 
   // kk7 skyways (TMS) with recolor
+  function kk7Urls(z, x, tmsY) {
+    const path = `thermal.kk7.ch/tiles/skyways_all_all/${z}/${x}/${tmsY}.png`;
+    return [
+      `https://${path}?src=kk7trackmap`,
+      `https://images.weserv.nl/?url=${encodeURIComponent(path)}&n=-1&output=png`,
+    ];
+  }
+
+  let trackLoaded = 0, trackErrors = 0;
+  function noteTrackTile(ok) {
+    if (ok) {
+      trackLoaded++;
+      if (trackErrors > 0 && trackLoaded >= 3 && !$('exportPng').disabled) {
+        trackErrors = 0; trackLoaded = 0;
+        setStatus('Bereit. Ausschnitt wählen, dann PNG oder PDF exportieren.');
+      }
+    } else {
+      trackErrors++;
+      if (!$('exportPng').disabled && trackErrors >= 3 && trackLoaded === 0) {
+        setStatus('Hinweis: kk7-Spuren konnten nicht geladen werden (Server blockiert/unerreichbar). Bitte später erneut versuchen.');
+      }
+    }
+  }
+
   const SkywaysLayer = L.TileLayer.extend({
     createTile: function(coords, done) {
       const tile = L.DomUtil.create('canvas', 'leaflet-tile');
@@ -189,16 +213,15 @@
       const ctx = tile.getContext('2d');
       const z = coords.z;
       const tmsY = (Math.pow(2, z) - 1) - coords.y;
-      const url = `https://thermal.kk7.ch/tiles/skyways_all_all/${z}/${coords.x}/${tmsY}.png?src=kk7trackmap`;
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        try { recolorTrackTile(img, ctx, size.x, size.y, state.palette, state.trackIntensity, state.minDensity); }
-        catch (e) { /* ignore */ }
+      (async () => {
+        const img = await fetchImageWithFallback(kk7Urls(z, coords.x, tmsY), 9000);
+        if (img) {
+          try { recolorTrackTile(img, ctx, size.x, size.y, state.palette, state.trackIntensity, state.minDensity); }
+          catch (e) { /* ignore */ }
+        }
+        noteTrackTile(!!img);
         done(null, tile);
-      };
-      img.onerror = () => { done(null, tile); };
-      img.src = url;
+      })();
       return tile;
     }
   });
@@ -283,14 +306,31 @@
     return { nw, se, p1, p2, pixelWidth: rect.width, pixelHeight: rect.height };
   }
 
-  async function fetchImage(url) {
+  async function fetchImage(url, timeoutMs = 9000) {
     return new Promise((resolve) => {
       const img = new Image();
+      let finished = false;
+      const finish = (ok) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        img.onload = img.onerror = null;
+        resolve(ok ? img : null);
+      };
+      const timer = setTimeout(() => finish(false), timeoutMs);
       img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
+      img.onload = () => finish(true);
+      img.onerror = () => finish(false);
       img.src = url;
     });
+  }
+
+  async function fetchImageWithFallback(urls, timeoutMs = 9000) {
+    for (const url of urls) {
+      const img = await fetchImage(url, timeoutMs);
+      if (img) return img;
+    }
+    return null;
   }
 
   function lonLatToMercPx(lon, lat, zoom) {
@@ -377,13 +417,17 @@
 
         const tTasks = [];
         for (let ty = tty0; ty <= tty1; ty++) for (let tx = ttx0; tx <= ttx1; tx++) tTasks.push({tx,ty});
-        let tidx = 0;
-        const tWorkers = Array.from({length: 6}, async () => {
+        let tidx = 0, tErrors = 0;
+        const tWorkers = Array.from({length: 4}, async () => {
           while (tidx < tTasks.length) {
             const t = tTasks[tidx++];
             const url = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${terrainZoom}/${t.tx}/${t.ty}.png`;
             const img = await fetchImage(url);
             if (img) demCtx.drawImage(img, (t.tx - ttx0) * 256, (t.ty - tty0) * 256);
+            else {
+              tErrors++;
+              if (tErrors >= 4 && tDone <= tTotal * 0.25) throw new Error('Terrain-Server (AWS Terrarium) nicht erreichbar.');
+            }
             tDone++;
             setProgress(5 + 40 * (tDone / Math.max(1, tTotal)), true);
           }
@@ -420,13 +464,13 @@
         const scaleY = outH / srcHk;
         const kTasks = [];
         for (let ty = kty0; ty <= kty1; ty++) for (let tx = ktx0; tx <= ktx1; tx++) kTasks.push({tx,ty});
-        let kidx = 0;
-        const kWorkers = Array.from({length: 6}, async () => {
-          while (kidx < kTasks.length) {
+        let kidx = 0, kErrors = 0, abortTracks = false;
+        const kWorkers = Array.from({length: 4}, async () => {
+          while (kidx < kTasks.length && !abortTracks) {
             const t = kTasks[kidx++];
             const tmsY = (Math.pow(2, trackZoom) - 1) - t.ty;
-            const url = `https://thermal.kk7.ch/tiles/skyways_all_all/${trackZoom}/${t.tx}/${tmsY}.png?src=kk7trackmap`;
-            const img = await fetchImage(url);
+            const urls = kk7Urls(trackZoom, t.tx, tmsY);
+            const img = await fetchImageWithFallback(urls, 9000);
             if (img) {
               const tmp = document.createElement('canvas');
               tmp.width = 256; tmp.height = 256;
@@ -438,6 +482,14 @@
               octx.globalCompositeOperation = 'source-over';
               octx.drawImage(tmp, dx, dy, 256 * scaleX + 0.8, 256 * scaleY + 0.8);
               octx.restore();
+            } else {
+              kErrors++;
+              if (kErrors >= 4 && kDone <= kTotal * 0.25) {
+                abortTracks = true;
+                const err = new Error('kk7-Server (thermal.kk7.ch) nicht erreichbar – Spuren konnten nicht geladen werden. Bitte später erneut versuchen.');
+                err.code = 'KK7_UNAVAILABLE';
+                throw err;
+              }
             }
             kDone++;
             setProgress(50 + 45 * (kDone / Math.max(1, kTotal)), true);
