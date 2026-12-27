@@ -185,7 +185,7 @@
     const path = `thermal.kk7.ch/tiles/skyways_all_all/${z}/${x}/${tmsY}.png`;
     return [
       `https://${path}?src=kk7trackmap`,
-      `https://images.weserv.nl/?url=${encodeURIComponent(path)}&n=-1&output=png`,
+      `https://images.weserv.nl/?url=${path}&n=-1`,
     ];
   }
 
