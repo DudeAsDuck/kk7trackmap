@@ -13,28 +13,8 @@ from .tiles import TileFetcher, bbox_to_pixel_bounds, ensure_cache_dir, skyways_
 
 
 PALETTES = {
-    "A": {  # Alpenglühen: deep red/orange -> magenta/white (heatmap)
+    "A": {  # Alpenglühen (default): deep red/orange -> orange -> white heatmap
         "name": "Alpenglühen",
-        "stops": [
-            (0.00, (90, 30, 20)),
-            (0.15, (200, 70, 30)),
-            (0.35, (255, 130, 40)),
-            (0.65, (255, 80, 140)),
-            (1.00, (255, 230, 245)),
-        ],
-    },
-    "B": {  # Gletscher: deep teal -> cyan/lime/white (heatmap)
-        "name": "Gletscher",
-        "stops": [
-            (0.00, (15, 55, 80)),
-            (0.18, (40, 170, 230)),
-            (0.45, (40, 230, 190)),
-            (0.75, (140, 255, 120)),
-            (1.00, (235, 255, 245)),
-        ],
-    },
-    "C": {  # Amber heatmap (default): deep red/orange -> orange -> white
-        "name": "Amber",
         "stops": [
             (0.00, (110, 20, 10)),
             (0.12, (180, 40, 10)),
@@ -44,7 +24,20 @@ PALETTES = {
             (1.00, (255, 250, 245)),
         ],
     },
+    "B": {  # Gletscher: deep blue -> light blue -> white heatmap
+        "name": "Gletscher",
+        "stops": [
+            (0.00, (8, 28, 70)),
+            (0.18, (20, 60, 140)),
+            (0.38, (40, 110, 210)),
+            (0.60, (90, 170, 255)),
+            (0.80, (170, 215, 255)),
+            (1.00, (245, 250, 255)),
+        ],
+    },
 }
+# Backward compat for old configs (Amber -> Alpenglühen)
+PALETTES["C"] = PALETTES["A"]
 
 
 def _interp_palette(stops: list[tuple[float, tuple[int, int, int]]], t: np.ndarray) -> np.ndarray:
@@ -93,7 +86,7 @@ def fetch_skyways_mask(bbox: Tuple[float, float, float, float], zoom: int, fetch
 
 def recolor_tracks(
     skyways_rgba: np.ndarray,
-    palette: str = "C",
+    palette: str = "A",
     intensity: float = 1.0,
     gamma: float = 0.60,
     min_density: float = 0.10,
@@ -104,7 +97,7 @@ def recolor_tracks(
     preserving the original line alpha for sharp, kk7-like track definition.
     Pixels below min_density are dropped to suppress stray single tracks.
     """
-    pal = PALETTES.get(palette.upper(), PALETTES["C"])
+    pal = PALETTES.get(palette.upper(), PALETTES["A"])
     arr = skyways_rgba.astype(np.float32) / 255.0
     rgb = arr[..., :3]
     alpha = arr[..., 3]
@@ -146,8 +139,3 @@ def composite_over(base_rgba: np.ndarray, overlay_rgba: np.ndarray) -> np.ndarra
     rgb = np.clip(normal * (1.0 - 0.25 * hot) + additive * (0.25 * hot), 0.0, 1.0)
     out = np.concatenate([rgb, np.ones_like(a)], axis=-1)
     return (out * 255.0).astype(np.uint8)
-
-
-
-
-

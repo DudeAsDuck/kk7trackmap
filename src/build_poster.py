@@ -209,7 +209,7 @@ def main() -> None:
     p.add_argument("--width-mm", type=float)
     p.add_argument("--height-mm", type=float)
     p.add_argument("--dpi", type=int, default=150)
-    p.add_argument("--palette", default="C", choices=["A", "B", "C", "a", "b", "c"])
+    p.add_argument("--palette", default="A", choices=["A", "B", "C", "a", "b", "c"], help="A=Alpenglühen (default), B=Gletscher, C=Alias für A")
     p.add_argument("--min-density", type=float, default=0.10, help="drop weak stray track pixels below this density (0..1)")
     p.add_argument("--zoom", type=int, help="force track zoom (default: auto)")
     p.add_argument("--max-zoom", type=int, default=12)

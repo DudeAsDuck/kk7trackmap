@@ -13,7 +13,7 @@ Dark-mode poster map of the Alps showing paragliding flight tracks, based on [kk
 - **Interactive web map** (`/web`) — pan/zoom the Alps like the real map, pick your excerpt, choose format and palette, export as **PNG** or **PDF**.
 - **Dark terrain basemap** — hillshade/shaded relief (no labels) so mountain structure stays readable.
 - **Flight tracks** — kk7 `skyways_all_all` tracks, recolored for dark background.
-- **Palettes** (switchable): **C "Amber"** (deep red/orange → white heatmap, default), **A "Alpenglühen"** (red/orange → magenta/white), **B "Gletscher"** (teal → cyan/lime/white).
+- **Palettes** (switchable): **A "Alpenglühen"** (deep red/orange → white heatmap, default; formerly Amber), **B "Gletscher"** (deep blue → light blue → white).
 - **Print formats**: A4 (default), A1, A2, A3, Custom — portrait or landscape — selectable DPI (150/200/300).
 - **Local high-res renderer** (`/src`) — deterministic, guaranteed A1 @ 300 dpi output.
 
@@ -41,11 +41,11 @@ python -m venv .venv
 
 pip install -r requirements.txt
 
-# Render default (A4 landscape, 150 dpi, palette C Amber Heat, default Alps bbox)
+# Render default (A4 landscape, 150 dpi, palette A Alpenglühen, default Alps bbox)
 python -m src.build_poster
 
 # Custom example
-python -m src.build_poster --format A4 --orientation landscape --dpi 150 --palette C --out out/my_poster.png
+python -m src.build_poster --format A4 --orientation landscape --dpi 150 --palette A --out out/my_poster.png
 
 # Use a config exported from the web tool
 python -m src.build_poster --config render-config.json
@@ -62,7 +62,7 @@ Output goes to `out/` (PNG + preview JPG; PDF optional via `--pdf`).
 | `--width-mm` / `--height-mm` | per format | Custom size (mm) |
 | `--orientation` | `landscape` | `landscape` or `portrait` |
 | `--dpi` | `150` | Output DPI |
-| `--palette` | `C` | `C` (Amber Heat, default), `A` (Alpenglühen), `B` (Gletscher) |
+| `--palette` | `A` | `A` (Alpenglühen, default), `B` (Gletscher); `C` accepted as alias for `A` |
 | `--zoom` | auto | Force tile zoom (kk7 max native 13) |
 | `--config` | — | JSON config from web tool |
 | `--min-density` | `0.10` | Drop weak stray track pixels below this density (0..1) |

@@ -51,7 +51,7 @@ if errorlevel 1 (
 
 echo.
 echo [kk7trackmap] Rendere Poster...
-echo   ^(Standard: A4 quer, 150 dpi, Palette C Amber Heat, Alpen-Defaultausschnitt^)
+echo   ^(Standard: A4 quer, 150 dpi, Palette A Alpengl?hen, Alpen-Defaultausschnitt^)
 echo   ^(Eigene Optionen moeglich, z.B.: render-poster.cmd --format A2 --palette B^)
 echo   ^(Mit Web-Config:                  render-poster.cmd --config render-config.json^)
 echo.

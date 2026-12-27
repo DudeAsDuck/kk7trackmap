@@ -17,13 +17,13 @@
   };
 
   const PALETTES = {
-    A: { name: 'Alpenglühen', stops: [[0, [90,30,20]], [0.15,[200,70,30]], [0.35,[255,130,40]], [0.65,[255,80,140]], [1,[255,230,245]]] },
-    B: { name: 'Gletscher',   stops: [[0, [15,55,80]], [0.18,[40,170,230]], [0.45,[40,230,190]], [0.75,[140,255,120]], [1,[235,255,245]]] },
-    C: { name: 'Amber',       stops: [[0, [110,20,10]], [0.12,[180,40,10]], [0.30,[235,85,15]], [0.55,[255,140,25]], [0.78,[255,190,70]], [1,[255,250,245]]] },
+    A: { name: 'Alpenglühen', stops: [[0, [110,20,10]], [0.12,[180,40,10]], [0.30,[235,85,15]], [0.55,[255,140,25]], [0.78,[255,190,70]], [1,[255,250,245]]] },
+    B: { name: 'Gletscher',   stops: [[0, [8,28,70]], [0.18,[20,60,140]], [0.38,[40,110,210]], [0.60,[90,170,255]], [0.80,[170,215,255]], [1,[245,250,255]]] },
   };
+  PALETTES.C = PALETTES.A; // backward compat for old configs
 
   const state = {
-    palette: 'C',
+    palette: 'A',
     trackIntensity: 1.0,
     minDensity: 0.10,
     showTerrain: true,
@@ -254,7 +254,7 @@
 
   function recolorImageData(data, paletteKey, intensity, minDensity) {
     const d = data.data;
-    const stops = (PALETTES[paletteKey] || PALETTES.C).stops;
+    const stops = (PALETTES[paletteKey] || PALETTES.A).stops;
     const minD = clamp(minDensity || 0, 0, 1);
     for (let i = 0; i < d.length; i += 4) {
       const a = d[i+3] / 255;

@@ -54,7 +54,7 @@ zum Drucken – plus ein einfaches **Web-Auswahltool** zur Ausschnittswahl und z
 | BBox (Python-Default) | `5.8,44.5,14.4,48.6` (W,S,E,N) |
 | Terrain / Tracks / Rahmen | alle an |
 
-**Paletten (alle drei bleiben wählbar, Stops identisch in Web + Python):**
+**Paletten (beide wählbar, identisch in Web + Python):**
 - **C „Amber (Heat)“ (Default):** `#6e140a` → `#b4280a` → `#eb5510` → `#ff8c1a` → `#ffbe46` → `#fffaf5`
   (selten = tiefes Rot/Rot-Orange, häufig = sattes Orange, Maximum = Weiß).
 - **A „Alpenglühen“:** dunkles Rot/Orange → Gold-Orange → Magenta → Weißrosa.
@@ -83,7 +83,7 @@ C:\repos\kk7 map\
   serve-nocache.py    # lokaler No-Cache-Dev-Server für web/ auf Port 8000
   start-web.cmd       # 1-Klick-Start Web-Tool (Python finden, Server starten, Browser öffnen)
   render-poster.cmd   # 1-Klick-Start Python-Renderer (venv + pip + python -m src.build_poster %*)
-  render-config.example.json  # Beispiel-Config (A4, 150 dpi, C, min_density 0.10, zoom 10)
+  render-config.example.json  # Beispiel-Config (A4, 150 dpi, A, min_density 0.10, zoom 10)
   requirements.txt    # pillow>=10, numpy>=1.24, requests>=2.31
   README.md           # Bedienung, CLI-Optionen, Struktur, Attribution/Lizenz
   KONTEXT.md          # diese Datei
