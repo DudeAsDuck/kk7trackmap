@@ -9,7 +9,7 @@ if not defined PY where python3 >nul 2>nul && python3 -c "import sys" >nul 2>nul
 
 if not defined PY (
   echo.
-  echo [kk7trackmap] Keine funktionierende Python-Installation gefunden.
+  echo [Glowtracks] Keine funktionierende Python-Installation gefunden.
   echo.
   echo Das Web-Tool braucht einen lokalen Server, damit der PNG/PDF-Export funktioniert.
   echo.
@@ -25,7 +25,7 @@ if not defined PY (
 )
 
 echo.
-echo [kk7trackmap] Starte lokalen Web-Server (ohne Browser-Cache)...
+echo [Glowtracks] Starte lokalen Web-Server (ohne Browser-Cache)...
 echo URL: http://localhost:8000
 echo.
 echo Browser wird geoeffnet. Dieses Fenster offen lassen.

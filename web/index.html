@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>kk7trackmap – Alps Print Tool</title>
+  <title>Glowtracks – Alps Print Tool</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <div id="app">
@@ -23,12 +23,12 @@
       <div class="brand">
         <div class="brand-row">
           <div>
-            <div class="brand-title">kk7trackmap</div>
+            <div class="brand-title">Glowtracks</div>
             <div class="brand-sub">Alpen · Flugspuren · Dark Print</div>
           </div>
           <button id="panelHide" class="btn-icon" type="button" title="Einstellungen ausblenden" aria-label="Einstellungen ausblenden">✕</button>
         </div>
-        <div class="version">v9 · Default A4 / 150 dpi</div>
+        <div class="version">v10 · Default A4 / 150 dpi</div>
       </div>
 
       <div class="group">
@@ -106,6 +106,9 @@
             <label class="label small">Schwache Spuren ausblenden</label>
             <input type="range" id="minDensity" min="0" max="40" value="10">
           </div>
+          <div class="row">
+            <button class="btn subtle" id="resetDefaults" type="button">Standard-Einstellungen</button>
+          </div>
         </div>
       </details>
 
@@ -132,7 +135,7 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
 

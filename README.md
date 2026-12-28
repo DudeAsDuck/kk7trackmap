@@ -1,4 +1,4 @@
-# kk7trackmap — Alps Flight Track Poster
+# Glowtracks — Alps Flight Track Poster
 
 Dark-mode poster map of the Alps showing paragliding flight tracks, based on [kk7 thermal.kk7.ch](https://thermal.kk7.ch/) skyways data. 
 
@@ -16,7 +16,7 @@ Dark-mode poster map of the Alps showing paragliding flight tracks, based on [kk
 - **Palettes** (switchable): **A "Alpenglühen"** (deep red/orange → white heatmap, default; formerly Amber), **B "Gletscher"** (white/ice blue → deep blue, inverted), **D "Aurora"** (light mint/white → violet → dark magenta, inverted), **E "Original (kk7)"** (deep blue → green → yellow → orange → red).
   All palettes recolor kk7's own density encoding (blue → green → yellow → orange → red), so web preview, web export and Python renderer match and use the full spectrum.
 - **Print / wallpaper formats**: A4 (default), A1, A2, A3, **16:9 Wallpaper**, **21:9 Ultrawide**, Custom — portrait or landscape — selectable DPI (150/200/300).
-- **UI**: collapsible settings bar to see the full map; checkboxes and sliders tucked into a **"Weitere Einstellungen"** section (closed by default).
+- **UI**: collapsible settings bar to see the full map; checkboxes and sliders tucked into a **"Weitere Einstellungen"** section (closed by default). Settings persist across panel toggles and reloads (localStorage); **"Standard-Einstellungen"** resets them.
 - **Local high-res renderer** (`/src`) — deterministic, guaranteed A1 @ 300 dpi output.
 
 ## Quick start (web tool)
@@ -74,13 +74,13 @@ Output goes to `out/` (PNG + preview JPG; PDF optional via `--pdf`).
 ```bash
 python -m src.fetch_kk7_tiles --bbox 5.8,44.5,14.4,48.6 --min-zoom 6 --max-zoom 11
 ```
-| `--out` | `out/poster_alps.png` | Output path |
+| `--out` | `out/glowtracks_alps.png` | Output path |
 | `--pdf` | off | Also write a PDF |
 
 ## Project structure
 
 ```
-kk7trackmap/
+Glowtracks/  (repo: kk7trackmap)
   web/                  # static web tool (GitHub Pages)
     index.html
     style.css

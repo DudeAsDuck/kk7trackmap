@@ -45,7 +45,7 @@ def main():
     w, s, e, n = args.bbox
     out = Path(args.out)
     headers = {
-        "User-Agent": "kk7trackmap-tile-mirror/1.0 (+https://github.com/DudeAsDuck/kk7trackmap; contact: christoph.ross@gmx.net)",
+        "User-Agent": "Glowtracks-tile-mirror/1.0 (+https://github.com/DudeAsDuck/kk7trackmap; contact: christoph.ross@gmx.net)",
         "Accept": "image/png,image/*;q=0.8,*/*;q=0.5",
     }
 

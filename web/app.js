@@ -1,4 +1,4 @@
-/* kk7trackmap web tool
+/* Glowtracks web tool
  * - Dark hillshade basemap from Terrarium DEM tiles
  * - kk7 skyways tracks (TMS) recolored on canvas
  * - Print frame overlay + PNG/PDF export
@@ -26,6 +26,15 @@
   };
   PALETTES.C = PALETTES.A; // backward compat for old configs
 
+  const STORAGE_KEY = 'glowtracks_ui_v10';
+  const DEFAULT_UI = {
+    format: 'A4', orientation: 'landscape', dpi: '150',
+    customW: '841', customH: '594', palette: 'A',
+    showTerrain: true, showTracks: true, showFrame: true,
+    trackIntensity: 100, minDensity: 10,
+    panelCollapsed: false, moreOpen: false,
+  };
+
   const state = {
     palette: 'A',
     trackIntensity: 1.0,
@@ -35,8 +44,64 @@
     showFrame: true,
   };
 
+  let uiState = Object.assign({}, DEFAULT_UI);
+
   function $(id) { return document.getElementById(id); }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  // Settings are mirrored in JS + localStorage: Chrome can drop native form values
+  // when the panel is hidden or the page reloads with no-store headers.
+  function loadUiState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) uiState = Object.assign({}, DEFAULT_UI, JSON.parse(raw));
+    } catch (e) { /* localStorage unavailable (e.g. file://) */ }
+  }
+
+  function saveUiState() {
+    uiState = {
+      format: $('format').value,
+      orientation: $('orientation').value,
+      dpi: $('dpi').value,
+      customW: $('customW').value,
+      customH: $('customH').value,
+      palette: state.palette,
+      showTerrain: $('showTerrain').checked,
+      showTracks: $('showTracks').checked,
+      showFrame: $('showFrame').checked,
+      trackIntensity: $('trackIntensity').value,
+      minDensity: $('minDensity').value,
+      panelCollapsed: $('app').classList.contains('panel-collapsed'),
+      moreOpen: document.querySelector('details.more').open,
+    };
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(uiState)); } catch (e) {}
+  }
+
+  function applyUiState() {
+    const s = uiState;
+    $('format').value = (FORMATS[s.format] || s.format === 'custom') ? s.format : 'A4';
+    $('orientation').value = s.orientation === 'portrait' ? 'portrait' : 'landscape';
+    $('dpi').value = ['150', '200', '300'].includes(String(s.dpi)) ? String(s.dpi) : '150';
+    $('customW').value = s.customW;
+    $('customH').value = s.customH;
+    $('showTerrain').checked = !!s.showTerrain;
+    $('showTracks').checked = !!s.showTracks;
+    $('showFrame').checked = !!s.showFrame;
+    $('trackIntensity').value = clamp(Number(s.trackIntensity) || 100, 40, 180);
+    $('minDensity').value = clamp(Number(s.minDensity) || 0, 0, 40);
+    document.querySelector('details.more').open = !!s.moreOpen;
+    $('app').classList.toggle('panel-collapsed', !!s.panelCollapsed);
+
+    state.palette = PALETTES[s.palette] ? s.palette : 'A';
+    state.trackIntensity = parseInt($('trackIntensity').value, 10) / 100;
+    state.minDensity = parseInt($('minDensity').value, 10) / 100;
+    state.showTerrain = $('showTerrain').checked;
+    state.showTracks = $('showTracks').checked;
+    state.showFrame = $('showFrame').checked;
+    document.querySelectorAll('.palette').forEach(b => {
+      b.classList.toggle('active', b.dataset.palette === state.palette);
+    });
+  }
 
   function getFormatMm() {
     const fmt = $('format').value;
@@ -588,7 +653,7 @@
 
       setProgress(96, true);
       const stamp = new Date().toISOString().slice(0,10);
-      const baseName = `kk7trackmap_alps_${$('format').value}_${dpi}dpi_${stamp}`;
+      const baseName = `glowtracks_alps_${$('format').value}_${dpi}dpi_${stamp}`;
 
       if (kind === 'png') {
         const blob = await new Promise(res => out.toBlob(res, 'image/png'));
@@ -723,6 +788,7 @@
         document.querySelectorAll('.palette').forEach(b=>b.classList.remove('active'));
         btn.classList.add('active');
         state.palette = btn.dataset.palette;
+        saveUiState();
         refreshTracks();
       });
     });
@@ -737,8 +803,6 @@
       refreshTracks();
     });
 
-    $('showTerrain').addEventListener('change', e => { e.target.checked ? map.addLayer(hillLayer) : map.removeLayer(hillLayer); });
-    $('showTracks').addEventListener('change', e => { e.target.checked ? map.addLayer(tracksLayer) : map.removeLayer(tracksLayer); });
     $('showFrame').addEventListener('change', updateFrameVisibility);
 
     $('exportPng').addEventListener('click', () => exportImage('png'));
@@ -746,7 +810,10 @@
     $('copyConfig').addEventListener('click', copyConfig);
 
     const setPanelCollapsed = (collapsed) => {
-      $('app').classList.toggle('panel-collapsed', collapsed);
+      saveUiState();                 // capture DOM values before hiding
+      uiState.panelCollapsed = collapsed;
+      applyUiState();                // re-apply explicitly (Chrome form-state guard)
+      saveUiState();
       updateUi();
       map.invalidateSize();
       if (collapsed) $('panelShow').focus(); else $('panelHide').focus();
@@ -754,12 +821,35 @@
     $('panelHide').addEventListener('click', () => setPanelCollapsed(true));
     $('panelShow').addEventListener('click', () => setPanelCollapsed(false));
 
+    $('resetDefaults').addEventListener('click', () => {
+      const { panelCollapsed, moreOpen } = uiState;
+      uiState = Object.assign({}, DEFAULT_UI, { panelCollapsed, moreOpen });
+      applyUiState();
+      updateFrameVisibility();
+      if ($('showTerrain').checked) map.addLayer(hillLayer); else map.removeLayer(hillLayer);
+      if ($('showTracks').checked) map.addLayer(tracksLayer); else map.removeLayer(tracksLayer);
+      saveUiState();
+      updateUi();
+      refreshTracks();
+      setStatus('Standard-Einstellungen wiederhergestellt (A4 / 150 dpi / A).');
+    });
+
+    $('panel').addEventListener('change', saveUiState);
+    $('panel').addEventListener('input', saveUiState);
+    document.querySelector('details.more').addEventListener('toggle', saveUiState);
+    $('showTerrain').addEventListener('change', e => { if (!e.target.checked) map.removeLayer(hillLayer); else map.addLayer(hillLayer); });
+    $('showTracks').addEventListener('change', e => { if (!e.target.checked) map.removeLayer(tracksLayer); else map.addLayer(tracksLayer); });
+
     window.addEventListener('resize', updateUi);
   }
 
+  loadUiState();
+  applyUiState();
   bindUi();
   updateUi();
   updateFrameVisibility();
+  $('showTerrain').checked ? map.addLayer(hillLayer) : map.removeLayer(hillLayer);
+  $('showTracks').checked ? map.addLayer(tracksLayer) : map.removeLayer(tracksLayer);
   setStatus('Bereit. Ausschnitt wählen, dann PNG oder PDF exportieren.');
 })();
 

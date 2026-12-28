@@ -216,7 +216,7 @@ def main() -> None:
     p.add_argument("--zoom", type=int, help="force track zoom (default: auto)")
     p.add_argument("--max-zoom", type=int, default=12)
     p.add_argument("--delay", type=float, default=0.35, help="seconds between tile requests")
-    p.add_argument("--out", default="out/poster_alps.png")
+    p.add_argument("--out", default="out/glowtracks_alps.png")
     p.add_argument("--pdf", action="store_true", help="also write PDF")
     args = p.parse_args()
     build(args)

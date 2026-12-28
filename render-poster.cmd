@@ -9,7 +9,7 @@ if not defined PY where python3 >nul 2>nul && python3 -c "import sys" >nul 2>nul
 
 if not defined PY (
   echo.
-  echo [kk7trackmap] Keine funktionierende Python-Installation gefunden.
+  echo [Glowtracks] Keine funktionierende Python-Installation gefunden.
   echo.
   echo Zum Rendern wird Python 3.10+ benoetigt.
   echo.
@@ -24,14 +24,14 @@ if not defined PY (
 )
 
 echo.
-echo [kk7trackmap] Python gefunden: %PY%
+echo [Glowtracks] Python gefunden: %PY%
 echo.
 
 if not exist ".venv\Scripts\python.exe" (
-  echo [kk7trackmap] Erstelle virtuelle Umgebung ^(.venv^)...
+  echo [Glowtracks] Erstelle virtuelle Umgebung ^(.venv^)...
   %PY% -m venv .venv
   if errorlevel 1 (
-    echo [kk7trackmap] Fehler beim Erstellen der venv.
+    echo [Glowtracks] Fehler beim Erstellen der venv.
     pause
     exit /b 1
   )
@@ -39,18 +39,18 @@ if not exist ".venv\Scripts\python.exe" (
 
 call ".venv\Scripts\activate.bat"
 
-echo [kk7trackmap] Pruefe/Installiere Abhaengigkeiten...
+echo [Glowtracks] Pruefe/Installiere Abhaengigkeiten...
 python -m pip install --upgrade pip >nul 2>nul
 python -m pip install -r requirements.txt
 if errorlevel 1 (
   echo.
-  echo [kk7trackmap] Fehler bei der Installation der Abhaengigkeiten.
+  echo [Glowtracks] Fehler bei der Installation der Abhaengigkeiten.
   pause
   exit /b 1
 )
 
 echo.
-echo [kk7trackmap] Rendere Poster...
+echo [Glowtracks] Rendere Poster...
 echo   ^(Standard: A4 quer, 150 dpi, Palette A Alpengl?hen, Alpen-Defaultausschnitt^)
 echo   ^(Eigene Optionen moeglich, z.B.: render-poster.cmd --format A2 --palette B^)
 echo   ^(Mit Web-Config:                  render-poster.cmd --config render-config.json^)
@@ -61,9 +61,9 @@ set "ERR=%ERRORLEVEL%"
 
 echo.
 if "%ERR%"=="0" (
-  echo [kk7trackmap] Fertig. Ausgabe liegt in: %~dp0out\
+  echo [Glowtracks] Fertig. Ausgabe liegt in: %~dp0out\
 ) else (
-  echo [kk7trackmap] Render fehlgeschlagen ^(Fehlercode %ERR%^).
+  echo [Glowtracks] Render fehlgeschlagen ^(Fehlercode %ERR%^).
 )
 echo.
 pause

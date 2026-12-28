@@ -1,4 +1,4 @@
-"""Local no-cache dev server for the kk7trackmap web tool.
+"""Local no-cache dev server for the Glowtracks web tool.
 
 Serves the `web/` folder on http://localhost:8000 with headers that prevent
 the browser from reusing stale index.html / app.js / style.css.

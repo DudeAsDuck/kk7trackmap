@@ -1,7 +1,9 @@
-# kk7trackmap — Projekt-Kontext & Handover
+# Glowtracks — Projekt-Kontext & Handover
 
 > Diese Datei enthält den vollständigen Kontext zum Projekt, damit alle Entscheidungen, Defaults,
-> Datenquellen und Bedienhinweise jederzeit an einem Ort nachlesbar sind. Stand: 28.12.2026 (v9).
+> Datenquellen und Bedienhinweise jederzeit an einem Ort nachlesbar sind. Stand: 28.12.2026 (v10).
+> Produktname: **Glowtracks**; GitHub-Repo/Pages-URL bleibt `DudeAsDuck/kk7trackmap` und der
+> kk7-Source-Parameter bleibt `?src=kk7trackmap`.
 > Kurzanleitung für die tägliche Nutzung steht in `README.md`.
 
 ---
@@ -122,9 +124,14 @@ Repo: `https://github.com/DudeAsDuck/kk7trackmap.git`
 - Alternativ manuell: `py -3 serve-nocache.py` oder `python -m http.server 8000 --directory web`.
 - Karte verschieben/zoomen → Druckrahmen zeigt exakt den Exportausschnitt.
 - Optionen wählen → **Export PNG** oder **Export PDF**, oder **Render-Config kopieren** (JSON für den Python-Renderer).
-- Panel zeigt `v9 · Default A4 / 150 dpi`, Rahmen-Label und Pixelgröße.
+- Panel zeigt `Glowtracks` und `v10 · Default A4 / 150 dpi`, Rahmen-Label und Pixelgröße.
 - Einstellungen-Leiste über `✕` ausblendbar (ganze Karte sichtbar), `⚙ Einstellungen` blendet sie wieder ein;
-  Checkboxen + beide Regler stecken per Default eingeklappt unter **„Weitere Einstellungen”**.
+  Checkboxen + beide Regler stecken per Default eingeklappt unter **„Weitere Einstellungen”**,
+  dort auch der Button **„Standard-Einstellungen”** (A4 / 150 dpi / A).
+- **State-Persistenz (Chrome-Fix):** Alle Einstellungen + Panel-/Reiter-Zustand liegen in `uiState`
+  und `localStorage` (`glowtracks_ui_v10`). Beim Aus-/Einblenden und beim Start werden die DOM-Werte
+  explizit per `.value` wiederhergestellt; `#panel` wird per `opacity/visibility/transform` statt
+  `display:none` versteckt, damit Chrome die nativen `<select>`-Widgets nicht zurücksetzt.
 
 ### Python-Renderer (garantierte Druckqualität)
 ```bat
@@ -137,8 +144,8 @@ python -m venv .venv && .venv\Scripts\activate
 pip install -r requirements.txt
 python -m src.build_poster
 ```
-Ausgabe nach `out/`: `poster_alps.png`, `poster_alps_preview.jpg`, optional `.pdf` (`--pdf`)
-und `poster_alps_config.json` (aufgelöste Config).
+Ausgabe nach `out/`: `glowtracks_alps.png`, `glowtracks_alps_preview.jpg`, optional `.pdf` (`--pdf`)
+und `glowtracks_alps_config.json` (aufgelöste Config).
 
 Hinweis: `render-config.example.json` enthält `"zoom": 10` (fixer Track-Zoom). Ohne `zoom` in der
 Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (`auto_zoom`, bis max. z13).
@@ -155,7 +162,7 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
 - **PDF:** im Browser ein minimaler eingebetteter JPEG-PDF-Builder (`buildSimplePdf`, ohne Dependencies);
   im Python-Renderer Pillow-PDF mit DPI-Metadaten.
 - **Cache:** `serve-nocache.py` sendet `Cache-Control: no-store, no-cache, must-revalidate, max-age=0`
-  sowie `Pragma/Expires`; zus?tzlich `style.css?v=9` und `app.js?v=9` in `index.html`.
+  sowie `Pragma/Expires`; zus?tzlich `style.css?v=10` und `app.js?v=10` in `index.html`.
 
 ## 8. Bekannte Grenzen & Troubleshooting
 
@@ -167,7 +174,7 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
 - **GitHub Pages:** deployt nur bei Push auf `main`; solange nicht gepusht wurde, zeigt die
   Pages-URL den alten Stand (lokal immer `start-web.cmd` nutzen).
 - **Veraltete Version im Browser:** Früher kam es bei `http://localhost:8000/` zu gecachtem
-  `index.html`/`app.js` (unter `/?v=2` sah es anders aus). Behoben durch No-Cache-Server + `?v=9`.
+  `index.html`/`app.js` (unter `/?v=2` sah es anders aus). Behoben durch No-Cache-Server + `?v=10`.
 - **Harmloser Konsolenfehler:** `favicon.ico` 404 (keine Favicon-Datei vorhanden) – ohne Auswirkung.
 - **Repo:** `C:\repos\kk7_print` (Git, Push auf `main` → GitHub Pages); `C:\repos\kk7 map` ist eine lokale Arbeitskopie ohne Git.
 
@@ -201,3 +208,7 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
     Paletten **B Gletscher** und **D Aurora** umgedreht (wenig = hell, viele = dunkel/blau bzw.
     Magenta; A und E unverändert); ein-/ausblendbare Einstellungen-Leiste + Standard-eingeklappte
     „Weitere Einstellungen” (Checkboxen + Regler); Cache-Buster `?v=9`.
+15. **v10:** Produktname **Glowtracks** (UI, Exportdateien, Docs, CMDs, User-Agent; Repo/Pages-URL
+    und `?src=kk7trackmap` bleiben stabil); Chrome-Fix für Einstellungs-Verlust beim Schließen des
+    Panels: `uiState` + `localStorage`, explizites Wiederherstellen der DOM-Werte, Panel-Hide ohne
+    `display:none`, Button **?Standard-Einstellungen?**; Cache-Buster `?v=10`.

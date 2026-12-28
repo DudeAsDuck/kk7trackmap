@@ -10,7 +10,7 @@ from typing import Tuple
 import requests
 
 CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"
-USER_AGENT = "kk7trackmap/1.0 (+https://github.com/DudeAsDuck/kk7trackmap)"
+USER_AGENT = "Glowtracks/1.0 (+https://github.com/DudeAsDuck/kk7trackmap)"
 SRC_PARAM = "kk7trackmap"
 
 
