@@ -13,7 +13,8 @@ Dark-mode poster map of the Alps showing paragliding flight tracks, based on [kk
 - **Interactive web map** (`/web`) — pan/zoom the Alps like the real map, pick your excerpt, choose format and palette, export as **PNG** or **PDF**.
 - **Dark terrain basemap** — hillshade/shaded relief (no labels) so mountain structure stays readable.
 - **Flight tracks** — kk7 `skyways_all_all` tracks, recolored for dark background.
-- **Palettes** (switchable): **A "Alpenglühen"** (deep red/orange → white heatmap, default; formerly Amber), **B "Gletscher"** (deep blue → light blue → white), **D "Aurora"** (magenta → violet → cyan/mint → white).
+- **Palettes** (switchable): **A "Alpenglühen"** (deep red/orange → white heatmap, default; formerly Amber), **B "Gletscher"** (deep blue → light blue → white), **D "Aurora"** (magenta → violet → cyan/mint → white), **E "Original (kk7)"** (deep blue → green → yellow → orange → red).
+  All palettes recolor kk7's own density encoding (blue → green → yellow → orange → red), so web preview, web export and Python renderer match and use the full spectrum.
 - **Print formats**: A4 (default), A1, A2, A3, Custom — portrait or landscape — selectable DPI (150/200/300).
 - **Local high-res renderer** (`/src`) — deterministic, guaranteed A1 @ 300 dpi output.
 
@@ -62,7 +63,7 @@ Output goes to `out/` (PNG + preview JPG; PDF optional via `--pdf`).
 | `--width-mm` / `--height-mm` | per format | Custom size (mm) |
 | `--orientation` | `landscape` | `landscape` or `portrait` |
 | `--dpi` | `150` | Output DPI |
-| `--palette` | `A` | `A` (Alpenglühen, default), `B` (Gletscher), `D` (Aurora); `C` accepted as alias for `A` |
+| `--palette` | `A` | `A` (Alpenglühen, default), `B` (Gletscher), `D` (Aurora), `E` (Original/kk7); `C` accepted as alias for `A` |
 | `--zoom` | auto | Force tile zoom (kk7 max native 13) |
 | `--config` | — | JSON config from web tool |
 | `--min-density` | `0.10` | Drop weak stray track pixels below this density (0..1) |
@@ -83,7 +84,7 @@ kk7trackmap/
     index.html
     style.css
     app.js
-    tiles/skyways_all_all/  # mirrored kk7 tiles for z6?z11 (default Alps bbox)
+    tiles/skyways_all_all/  # mirrored kk7 tiles for z6–z11 (default Alps bbox)
   src/                  # local Python renderer
     build_poster.py
     tiles.py

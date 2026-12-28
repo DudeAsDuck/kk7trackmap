@@ -48,6 +48,20 @@ PALETTES = {
             (1.00, (233, 255, 248)),
         ],
     },
+    "E": {  # Original kk7 ramp: deep blue -> cyan -> green -> yellow -> orange -> red
+        "name": "Original",
+        "stops": [
+            (0.00, (5, 16, 94)),
+            (0.25, (0, 24, 235)),
+            (0.50, (0, 60, 244)),
+            (0.60, (15, 173, 246)),
+            (0.70, (65, 239, 200)),
+            (0.78, (110, 253, 151)),
+            (0.86, (246, 215, 12)),
+            (0.94, (255, 97, 0)),
+            (1.00, (224, 20, 0)),
+        ],
+    },
 }
 # Backward compat for old configs (Amber -> Alpenglühen)
 PALETTES["C"] = PALETTES["A"]
@@ -103,96 +117,63 @@ def fetch_skyways_mask(bbox: Tuple[float, float, float, float], zoom: int, fetch
     return canvas, (x0, y0, x1, y1)
 
 
-def _box_blur2d(a: np.ndarray, radius: int = 1, passes: int = 2) -> np.ndarray:
-    """Small box blur using integral image (no scipy dependency)."""
-    out = a.astype(np.float32)
-    h, w = out.shape
-    for _ in range(passes):
-        pad = radius
-        p = np.pad(out, ((pad, pad), (pad, pad)), mode="edge")
-        ii = np.pad(p, ((1, 0), (1, 0)), mode="constant").astype(np.float32)
-        ii = ii.cumsum(axis=0).cumsum(axis=1)
-        y0 = np.arange(0, h)
-        y1 = y0 + 2 * pad + 1
-        x0 = np.arange(0, w)
-        x1 = x0 + 2 * pad + 1
-        S = ii[y1[:, None], x1[None, :]] - ii[y0[:, None], x1[None, :]] - ii[y1[:, None], x0[None, :]] + ii[y0[:, None], x0[None, :]]
-        out = S / float((2 * pad + 1) * (2 * pad + 1))
-    return out
+KK7_SPLIT = 0.5
 
 
-def _local_norm(raw: np.ndarray) -> np.ndarray:
-    """Dynamic normalization field so dense overlap areas do not all go white."""
-    h, w = raw.shape
-    step = max(1, min(h, w) // 96)
-    sh = max(8, (h + step - 1) // step)
-    sw = max(8, (w + step - 1) // step)
-    small = np.zeros((sh, sw), dtype=np.float32)
-    counts = np.zeros((sh, sw), dtype=np.float32)
-    ys = np.clip((np.arange(h) * sh // h), 0, sh - 1)
-    xs = np.clip((np.arange(w) * sw // w), 0, sw - 1)
-    for y in range(h):
-        yy = ys[y]
-        row = raw[y]
-        np.add.at(small[yy], xs, row)
-        np.add.at(counts[yy], xs, 1.0)
-    small = np.divide(small, np.maximum(counts, 1.0))
-    blurred = _box_blur2d(small, radius=1, passes=2)
-    nz = blurred[blurred > 0.001]
-    p95 = float(np.percentile(nz, 95)) if nz.size else 0.2
-    p95 = max(0.08, p95)
-    norm_small = np.maximum(0.15, p95 * 0.70 + blurred * 0.75)
-    gy = (np.arange(h) * (sh - 1) / max(1, h - 1)).astype(np.float32)
-    gx = (np.arange(w) * (sw - 1) / max(1, w - 1)).astype(np.float32)
-    y0 = np.floor(gy).astype(np.int32); y1 = np.clip(y0 + 1, 0, sh - 1); ty = (gy - y0)[:, None]
-    x0 = np.floor(gx).astype(np.int32); x1 = np.clip(x0 + 1, 0, sw - 1); tx = (gx - x0)[None, :]
-    a = norm_small[y0[:, None], x0[None, :]]
-    b = norm_small[y0[:, None], x1[None, :]]
-    c = norm_small[y1[:, None], x0[None, :]]
-    d = norm_small[y1[:, None], x1[None, :]]
-    return (a * (1 - tx) * (1 - ty) + b * tx * (1 - ty) + c * (1 - tx) * ty + d * tx * ty).astype(np.float32)
+def kk7_density(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """Invert kk7's original RGBA density ramp to d in [0,1] (few flights -> max).
+
+    alpha 0..255 -> faint -> deep blue; alpha ~255 -> hue 240° (blue) ->
+    cyan -> green -> yellow -> orange -> red 0° (maximum).
+    Mirrors kk7Density() in web/app.js.
+    """
+    r = rgb[..., 0].astype(np.float32)
+    g = rgb[..., 1].astype(np.float32)
+    b = rgb[..., 2].astype(np.float32)
+    a = alpha.astype(np.float32)
+    hi = a >= 250.0
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    df = mx - mn
+    safe = np.maximum(df, 1e-6)
+    hr = np.mod((g - b) / safe, 6.0)
+    hg = (b - r) / safe + 2.0
+    hb = (r - g) / safe + 4.0
+    h = np.where(mx == r, hr, np.where(mx == g, hg, hb)) * 60.0
+    h = np.mod(h, 360.0)
+    t_hue = np.clip((240.0 - h) / 240.0, 0.0, 1.0)
+    hue_d = KK7_SPLIT + (1.0 - KK7_SPLIT) * t_hue
+    hue_d = np.where(df < 8.0, KK7_SPLIT, hue_d)
+    return np.where(hi, hue_d, KK7_SPLIT * (a / 255.0)).astype(np.float32)
 
 
 def recolor_tracks(
     skyways_rgba: np.ndarray,
     palette: str = "A",
     intensity: float = 1.0,
-    gamma: float = 0.78,
     min_density: float = 0.10,
 ) -> np.ndarray:
-    """Convert kk7 skyways tile RGBA to a recolored RGBA heatmap for dark basemap.
+    """Recolor kk7 skyways RGBA using kk7's own density ramp as the color axis.
 
-    Heatmap is driven by COLOR (rare=deep, frequent=hot, peak=white) while
-    preserving the original line alpha for sharp, kk7-like track definition.
-    Uses a dynamic local normalization so dense overlap areas do not all turn white.
-    Pixels below min_density are dropped to suppress stray single tracks.
+    kk7's original colors encode flight density monotonically (deep blue -> green ->
+    yellow -> orange -> red). We invert that to d in [0,1] and look up the chosen
+    palette, so all palettes use the full spectrum and peaks are only at true kk7
+    maxima. Identical to recolorImageData() in web/app.js.
     """
     pal = PALETTES.get(palette.upper(), PALETTES["A"])
-    arr = skyways_rgba.astype(np.float32) / 255.0
-    rgb = arr[..., :3]
-    alpha = arr[..., 3]
-
-    # density from source: preserve the sharp line shape (alpha) like kk7
-    lum = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
-    raw = np.maximum(alpha, lum)
-    strength = np.clip(raw * float(intensity), 0.0, 1.0)
-
-    # Dynamic heatmap: adapt threshold to local overlap density
-    norm = _local_norm(raw)
-    adaptive = np.clip(strength / (norm + 0.22), 0.0, 1.0)
-
-    # Spread full spectrum; white only near true local peaks
-    t = np.power(adaptive, 0.92)
+    src = skyways_rgba.astype(np.float32)
+    alpha = src[..., 3] / 255.0
+    dens = kk7_density(src[..., :3], src[..., 3])
+    t = np.clip(dens * float(intensity), 0.0, 1.0)
     color = _interp_palette(pal["stops"], t) / 255.0
-
     # Keep alpha close to original for crisp edges; small boost only for very dense spots
     out_a = np.clip(alpha * (0.80 + 0.28 * t), 0.0, 1.0)
 
-    out = np.zeros_like(arr)
+    out = np.zeros_like(src)
     out[..., :3] = color
     out[..., 3] = out_a
     # fully transparent where there is no track or only weak stray tracks
-    mask = (alpha <= 0.001) | (raw < float(min_density))
+    mask = (alpha <= 0.001) | (dens < float(min_density))
     out[..., 3][mask] = 0.0
     return (out * 255.0).astype(np.uint8)
 

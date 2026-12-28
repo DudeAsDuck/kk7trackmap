@@ -20,6 +20,7 @@
     A: { name: 'Alpenglühen', stops: [[0, [110,20,10]], [0.12,[180,40,10]], [0.30,[235,85,15]], [0.55,[255,140,25]], [0.78,[255,190,70]], [1,[255,250,245]]] },
     B: { name: 'Gletscher',   stops: [[0, [8,28,70]], [0.18,[20,60,140]], [0.38,[40,110,210]], [0.60,[90,170,255]], [0.80,[170,215,255]], [1,[245,250,255]]] },
     D: { name: 'Aurora',      stops: [[0, [90,10,70]], [0.15,[194,24,150]], [0.32,[209,75,210]], [0.50,[138,124,236]], [0.68,[95,183,240]], [0.84,[134,234,223]], [1,[233,255,248]]] },
+    E: { name: 'Original',    stops: [[0, [5,16,94]], [0.25,[0,24,235]], [0.50,[0,60,244]], [0.60,[15,173,246]], [0.70,[65,239,200]], [0.78,[110,253,151]], [0.86,[246,215,12]], [0.94,[255,97,0]], [1,[224,20,0]]] },
   };
   PALETTES.C = PALETTES.A; // backward compat for old configs
 
@@ -248,6 +249,10 @@
         }
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // Stitch raw kk7 tiles offscreen so the original color theme never flashes on screen
+        const rawCanvas = document.createElement('canvas');
+        rawCanvas.width = canvas.width; rawCanvas.height = canvas.height;
+        const rctx = rawCanvas.getContext('2d', { willReadFrequently: true });
 
         const z = Math.min(map.getZoom(), this.options.maxNativeZoom || 13);
         const tileSize = 256;
@@ -259,7 +264,7 @@
         const maxTileY = Math.floor(bounds.max.y / scale / tileSize);
         const maxIndex = Math.pow(2, z) - 1;
 
-        // stitch raw kk7 tiles for the whole viewport
+        // stitch raw kk7 tiles offscreen for the whole viewport
         let any = false;
         let okCount = 0;
         for (let ty = minTileY; ty <= maxTileY; ty++) {
@@ -274,15 +279,15 @@
             const dx = tx * tileSize * scale - bounds.min.x;
             const dy = ty * tileSize * scale - bounds.min.y;
             const dSize = tileSize * scale;
-            ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(img, dx, dy, dSize, dSize);
+            rctx.imageSmoothingEnabled = false;
+            rctx.drawImage(img, dx, dy, dSize, dSize);
           }
         }
         if (token !== this._renderToken) return;
         if (any) {
-          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          // Whole-viewport dynamic heatmap (same as export) => no seams, full spectrum
-          recolorImageData(imageData, state.palette, state.trackIntensity, state.minDensity, true);
+          const imageData = rctx.getImageData(0, 0, rawCanvas.width, rawCanvas.height);
+          // Recolor whole viewport once (same as export) => no seams, full spectrum, no raw flash
+          recolorImageData(imageData, state.palette, state.trackIntensity, state.minDensity);
           ctx.putImageData(imageData, 0, 0);
         }
         for (let i = 0; i < okCount; i++) noteTrackTile(true);
@@ -308,114 +313,41 @@
     return stops[stops.length-1][1];
   }
 
-  function recolorTrackTile(img, ctx, w, h, paletteKey, intensity, minDensity) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const g = c.getContext('2d');
-    g.drawImage(img, 0, 0, w, h);
-    const data = g.getImageData(0, 0, w, h);
-    // Preview tiles: use global (tile-independent) curve to avoid visible tile seams.
-    recolorImageData(data, paletteKey, intensity, minDensity, false);
-    ctx.putImageData(data, 0, 0);
+  // kk7 skyways tiles encode flight density monotonically in their original RGBA:
+  //   alpha 0..255 -> faint -> deep blue (few flights)
+  //   alpha ~255   -> hue 240° (blue) -> cyan -> green -> yellow -> orange -> red 0° (max)
+  // Invert to d in [0,1] so every palette uses the full original density spectrum.
+  const KK7_SPLIT = 0.5;
+  function kk7Density(r, g, b, a) {
+    if (a < 250) return KK7_SPLIT * (a / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), df = mx - mn;
+    if (df < 8) return KK7_SPLIT;
+    let h;
+    if (mx === r) h = ((g - b) / df) % 6;
+    else if (mx === g) h = (b - r) / df + 2;
+    else h = (r - g) / df + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+    return KK7_SPLIT + (1 - KK7_SPLIT) * clamp((240 - h) / 240, 0, 1);
   }
 
-  function buildLocalDensity(d, w, h) {
-    // Downscale density to approximate local overlap (dynamic heatmap threshold)
-    const sw = Math.max(8, Math.round(w / 8));
-    const sh = Math.max(8, Math.round(h / 8));
-    const small = new Float32Array(sw * sh);
-    const counts = new Uint16Array(sw * sh);
-    for (let y = 0; y < h; y++) {
-      const sy = Math.min(sh - 1, Math.floor(y * sh / h));
-      for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
-        const a = d[i+3] / 255;
-        if (a <= 0.001) continue;
-        const lum = (0.2126*d[i] + 0.7152*d[i+1] + 0.0722*d[i+2]) / 255;
-        const raw = Math.max(a, lum);
-        const si = sy * sw + Math.min(sw - 1, Math.floor(x * sw / w));
-        small[si] += raw;
-        counts[si]++;
-      }
-    }
-    for (let i = 0; i < small.length; i++) small[i] = counts[i] ? (small[i] / counts[i]) : 0;
-    // box blur passes for smooth local field
-    const blur = (src) => {
-      const out = new Float32Array(src.length);
-      const r = 1;
-      for (let y = 0; y < sh; y++) {
-        for (let x = 0; x < sw; x++) {
-          let sum = 0, n = 0;
-          for (let dy = -r; dy <= r; dy++) {
-            const yy = y + dy; if (yy < 0 || yy >= sh) continue;
-            for (let dx = -r; dx <= r; dx++) {
-              const xx = x + dx; if (xx < 0 || xx >= sw) continue;
-              sum += src[yy * sw + xx]; n++;
-            }
-          }
-          out[y * sw + x] = n ? sum / n : 0;
-        }
-      }
-      return out;
-    };
-    let blurred = blur(small); blurred = blur(blurred);
-    // compute global reference (95th percentile of non-zero)
-    const vals = [];
-    for (let i = 0; i < blurred.length; i++) if (blurred[i] > 0.001) vals.push(blurred[i]);
-    vals.sort((a,b)=>a-b);
-    const p95 = vals.length ? vals[Math.floor(vals.length * 0.95)] : 0.2;
-    return { sw, sh, field: blurred, p95: Math.max(0.08, p95) };
-  }
-
-  function sampleLocal(local, x, y, w, h) {
-    const fx = (x / Math.max(1, w - 1)) * (local.sw - 1);
-    const fy = (y / Math.max(1, h - 1)) * (local.sh - 1);
-    const x0 = Math.floor(fx), y0 = Math.floor(fy);
-    const x1 = Math.min(local.sw - 1, x0 + 1), y1 = Math.min(local.sh - 1, y0 + 1);
-    const tx = fx - x0, ty = fy - y0;
-    const f = local.field;
-    const a = f[y0*local.sw + x0], b = f[y0*local.sw + x1];
-    const c = f[y1*local.sw + x0], dd = f[y1*local.sw + x1];
-    return a*(1-tx)*(1-ty) + b*tx*(1-ty) + c*(1-tx)*ty + dd*tx*ty;
-  }
-
-  function recolorImageData(data, paletteKey, intensity, minDensity, dynamicLocal = true) {
+  function recolorImageData(data, paletteKey, intensity, minDensity) {
     const d = data.data;
-    const w = data.width, h = data.height;
     const stops = (PALETTES[paletteKey] || PALETTES.A).stops;
     const minD = clamp(minDensity || 0, 0, 1);
-    const local = dynamicLocal ? buildLocalDensity(d, w, h) : null;
-    const p95 = local ? local.p95 : 0.2;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
-        const a = d[i+3] / 255;
-        if (a <= 0.001) { d[i+3] = 0; continue; }
-        const lum = (0.2126*d[i] + 0.7152*d[i+1] + 0.0722*d[i+2]) / 255;
-        // density from source: preserve the sharp line shape (alpha) like kk7
-        const raw = Math.max(a, lum);
-        if (raw < minD) { d[i] = d[i+1] = d[i+2] = d[i+3] = 0; continue; }
-        const s = clamp(raw * intensity, 0, 1);
-        let t;
-        if (dynamicLocal && local) {
-          // Normalize by local overlap density so dense areas don't all go white
-          const loc = sampleLocal(local, x, y, w, h);
-          const norm = Math.max(0.15, p95 * 0.70 + loc * 0.75);
-          const adaptive = clamp(s / (norm + 0.22), 0, 1);
-          t = Math.pow(adaptive, 0.92); // spread full spectrum; white only at true local peaks
-        } else {
-          // Fallback global curve (tile-independent)
-          t = Math.pow(clamp(s, 0, 1), 1.25);
-          t = t / (t + 0.45) * 1.45;
-          t = clamp(t, 0, 1);
-        }
-        const col = paletteColor(stops, t);
-        d[i] = col[0];
-        d[i+1] = col[1];
-        d[i+2] = col[2];
-        // Keep alpha close to original for crisp, sharp edges; only slight boost for very dense spots
-        d[i+3] = clamp(a * (0.80 + 0.28 * t) * 255, 0, 255);
-      }
+    const inten = intensity || 1;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i+3];
+      if (a <= 0) { d[i+3] = 0; continue; }
+      const dens = kk7Density(d[i], d[i+1], d[i+2], a);
+      if (dens < minD) { d[i] = d[i+1] = d[i+2] = d[i+3] = 0; continue; }
+      const t = clamp(dens * inten, 0, 1);
+      const col = paletteColor(stops, t);
+      d[i] = col[0];
+      d[i+1] = col[1];
+      d[i+2] = col[2];
+      // Keep alpha close to original for crisp, sharp edges; slight boost for dense spots
+      d[i+3] = clamp((a / 255) * (0.80 + 0.28 * t) * 255, 0, 255);
     }
     return data;
   }

@@ -151,7 +151,7 @@ def build(args: argparse.Namespace) -> Path:
     # 2) tracks
     print("Fetching kk7 skyways tracks...")
     sky, _sky_bounds = fetch_skyways_mask(bbox, z_tracks, fetcher)
-    tracks = recolor_tracks(sky, palette=palette, intensity=1.0, gamma=0.60, min_density=min_density)
+    tracks = recolor_tracks(sky, palette=palette, intensity=1.0, min_density=min_density)
     tracks_img = Image.fromarray(tracks, mode="RGBA")
 
     # 3) align to same pixel size and composite
@@ -209,7 +209,7 @@ def main() -> None:
     p.add_argument("--width-mm", type=float)
     p.add_argument("--height-mm", type=float)
     p.add_argument("--dpi", type=int, default=150)
-    p.add_argument("--palette", default="A", choices=["A", "B", "C", "D", "a", "b", "c", "d"], help="A=Alpenglühen (default), B=Gletscher, D=Aurora, C=Alias für A")
+    p.add_argument("--palette", default="A", choices=["A", "B", "C", "D", "E", "a", "b", "c", "d", "e"], help="A=Alpenglühen (default), B=Gletscher, D=Aurora, E=Original (kk7), C=Alias für A")
     p.add_argument("--min-density", type=float, default=0.10, help="drop weak stray track pixels below this density (0..1)")
     p.add_argument("--zoom", type=int, help="force track zoom (default: auto)")
     p.add_argument("--max-zoom", type=int, default=12)

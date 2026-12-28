@@ -101,6 +101,7 @@ input[type="number"] { width: 90px; }
 .swatch-a { background: linear-gradient(90deg, #6e140a, #b4280a, #eb5510, #ff8c1a, #ffbe46, #fffaf5); }
 .swatch-b { background: linear-gradient(90deg, #081c46, #143c8c, #286ed2, #5aaaff, #aad7ff, #f5faff); }
 .swatch-d { background: linear-gradient(90deg, #5a0a46, #c21896, #d14bd2, #8a7cec, #5fb7f0, #86eadf, #e9fff8); }
+.swatch-e { background: linear-gradient(90deg, #05105e, #0018eb, #0fadf6, #41efc8, #6efd97, #f6d70c, #ff6101, #e01400); }
 
 .check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #d7d2c9; margin-right: 8px; }
 input[type="range"] { flex: 1; accent-color: var(--accent); }

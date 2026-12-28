@@ -1,7 +1,7 @@
 # kk7trackmap — Projekt-Kontext & Handover
 
 > Diese Datei enthält den vollständigen Kontext zum Projekt, damit alle Entscheidungen, Defaults,
-> Datenquellen und Bedienhinweise jederzeit an einem Ort nachlesbar sind. Stand: 28.12.2026 (v7).
+> Datenquellen und Bedienhinweise jederzeit an einem Ort nachlesbar sind. Stand: 28.12.2026 (v8).
 > Kurzanleitung für die tägliche Nutzung steht in `README.md`.
 
 ---
@@ -61,6 +61,8 @@ zum Drucken – plus ein einfaches **Web-Auswahltool** zur Ausschnittswahl und z
   (wenig = tiefes Blau, mehr = helleres Blau, Maximum = Weiß).
 - **D „Aurora“:** `#5a0a46` → `#c21896` → `#d14bd2` → `#8a7cec` → `#5fb7f0` → `#86eadf` → `#e9fff8`
   (wenig = dunkles Magenta, mehr = Violett/Blau, Maximum = Cyan/Mint/Weiß).
+- **E „Original (kk7)“:** `#05105e` → `#0018eb` → `#0fadf6` → `#41efc8` → `#6efd97` → `#f6d70c` → `#ff6101` → `#e01400`
+  (die kk7-Originalskala: wenig = tiefes Blau, dann Grün/Gelb/Orange, Maximum = Rot).
 - `C` wird als Alias für `A` akzeptiert (alte Configs/CLI).
 
 **Statischer Tile-Mirror:**
@@ -70,24 +72,26 @@ zum Drucken – plus ein einfaches **Web-Auswahltool** zur Ausschnittswahl und z
 - Grund: `thermal.kk7.ch` blockt Browser-Anfragen von `dudeasduck.github.io` (403/CORS);
   der Mirror macht GitHub Pages unabhängig davon.
 
-**Recolor-Logik / dynamische Heatmap (Web `recolorImageData` / Python `recolor_tracks`):**
-- `raw = max(alpha, luminance)` aus dem kk7-Tile; Pixel mit `raw < minDensity` → transparent.
-- **Vorschau (Web):** Whole-Viewport-Canvas (alle sichtbaren Tiles gestitcht), dann **eine**
-  dynamische Heatmap über das gesamte Viewport-Bild → gleiche Logik wie Export, keine Kachelnähte.
-- **Export (Web + Python, Gesamtbild):** lokales Dichtefeld (downscale ~1/8, 2× Box-Blur) +
-  globales p95 liefern adaptiven Schwellwert `norm = max(0.15, p95*0.70 + loc*0.75)`;
-  `adaptive = clamp(s / (norm + 0.22), 0, 1)`; `t = adaptive^0.92`. Volles Farbspektrum wird
-  genutzt; Weiß nur bei echten lokalen Spitzen (kein Weißlauf).
+**Recolor-Logik (Web `kk7Density`/`recolorImageData` ≡ Python `kk7_density`/`recolor_tracks`):**
+- **Dichtequelle ist das kk7-Original-Farbschema selbst** (eindimensional, monoton in RGBA):
+  - `alpha < 250`: `d = 0.5 * alpha/255` (schwache Spuren → tiefes Blau).
+  - `alpha >= 250`: Farbtonskala `240° (Blau) → Cyan → Grün → Gelb → Orange → 0° (Rot)`,
+    `d = 0.5 + 0.5 * clamp((240 - hue)/240, 0, 1)`.
+  - `d = 0` = wenige Flüge, `d = 1` = Maximum (kk7-Rot). Einziger Stellknopf: `KK7_SPLIT = 0.5`.
+- `t = clamp(d * intensity, 0, 1)` → `paletteColor(stops, t)`; Pixel mit `d < minDensity`
+  werden transparent (Default 10 % = kk7-Dichte, entfernt nur schwächste Streuspuren).
 - Ausgabe-Alpha = `alpha * (0.80 + 0.28*t)` (nah am Original → scharfe Linien, kein Glow).
-- Web-Export stitcht alle Track-Tiles und wendet die dynamische Heatmap **einmal über den
-  gesamten Export** an (identisch zum Python-Renderer, keine Kachel-Nähte).
+- **Vorschau:** Whole-Viewport-Canvas aus einem Offscreen-Stitch, **einmal** recolort →
+  kein Aufblitzen des kk7-Originalthemas beim Palettenwechsel, keine Kachelnähte.
+- **Export (Web + Python):** gleiche reine Pixel-Transformation über das gesamte Gestitchte →
+  Vorschau ≙ Web-Export ≙ Python-Renderer, volles Spektrum, Weiß nur bei echten kk7-Maxima.
 
 ## 5. Projektstruktur
 
 ```
 C:\repos\kk7 map\
   web\
-    index.html        # UI (Format/DPI/Palette/Filter/Export), Defaults A4+150, Cache-Buster ?v=7
+    index.html        # UI (Format/DPI/Palette A/B/D/E/Filter/Export), Defaults A4+150, Cache-Buster ?v=8
     style.css         # Dark-UI, Rahmen, Paletten-Swatches, Versionslabel
     app.js            # Leaflet-Karte, Hillshade, Track-Recolor, Druckrahmen, PNG/PDF-Export, Config-Export
     tiles/skyways_all_all/  # statischer kk7-Tile-Mirror (z6–z11, Default-BBox)
@@ -96,7 +100,7 @@ C:\repos\kk7 map\
     build_poster.py   # CLI + Pipeline: BBox/Aspect/Auto-Zoom, Terrain, Tracks, Compositing, PNG/PDF/Preview/Config
     tiles.py          # Tile-Mathematik, kk7-TMS + Terrarium-URLs, Cache, Fetcher
     terrain.py        # DEM-Dekodierung, Hillshade, dunkle Terrain-Palette, m/px
-    tracks.py         # Paletten A/B, dynamische Heatmap, recolor_tracks, composite_over, fetch_skyways_mask
+    tracks.py         # Paletten A/B/D/E, kk7_density, recolor_tracks, composite_over, fetch_skyways_mask
     fetch_kk7_tiles.py # lädt den statischen Tile-Mirror nach web/tiles/
   serve-nocache.py    # lokaler No-Cache-Dev-Server für web/ auf Port 8000
   start-web.cmd       # 1-Klick-Start Web-Tool (Python finden, Server starten, Browser öffnen)
@@ -118,7 +122,7 @@ Repo: `https://github.com/DudeAsDuck/kk7trackmap.git`
 - Alternativ manuell: `py -3 serve-nocache.py` oder `python -m http.server 8000 --directory web`.
 - Karte verschieben/zoomen → Druckrahmen zeigt exakt den Exportausschnitt.
 - Optionen wählen → **Export PNG** oder **Export PDF**, oder **Render-Config kopieren** (JSON für den Python-Renderer).
-- Panel zeigt `v7 · Default A4 / 150 dpi`, Rahmen-Label und Pixelgröße.
+- Panel zeigt `v8 · Default A4 / 150 dpi`, Rahmen-Label und Pixelgröße.
 
 ### Python-Renderer (garantierte Druckqualität)
 ```bat
@@ -149,7 +153,7 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
 - **PDF:** im Browser ein minimaler eingebetteter JPEG-PDF-Builder (`buildSimplePdf`, ohne Dependencies);
   im Python-Renderer Pillow-PDF mit DPI-Metadaten.
 - **Cache:** `serve-nocache.py` sendet `Cache-Control: no-store, no-cache, must-revalidate, max-age=0`
-  sowie `Pragma/Expires`; zusätzlich `style.css?v=3` und `app.js?v=3` in `index.html`.
+  sowie `Pragma/Expires`; zus?tzlich `style.css?v=8` und `app.js?v=8` in `index.html`.
 
 ## 8. Bekannte Grenzen & Troubleshooting
 
@@ -161,14 +165,14 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
 - **GitHub Pages:** deployt nur bei Push auf `main`; solange nicht gepusht wurde, zeigt die
   Pages-URL den alten Stand (lokal immer `start-web.cmd` nutzen).
 - **Veraltete Version im Browser:** Früher kam es bei `http://localhost:8000/` zu gecachtem
-  `index.html`/`app.js` (unter `/?v=2` sah es anders aus). Behoben durch No-Cache-Server + `?v=3`.
+  `index.html`/`app.js` (unter `/?v=2` sah es anders aus). Behoben durch No-Cache-Server + `?v=8`.
 - **Harmloser Konsolenfehler:** `favicon.ico` 404 (keine Favicon-Datei vorhanden) – ohne Auswirkung.
-- **Kein Commit/Push aus dieser Session:** Änderungen liegen lokal in `C:\repos\kk7 map`.
+- **Repo:** `C:\repos\kk7_print` (Git, Push auf `main` → GitHub Pages); `C:\repos\kk7 map` ist eine lokale Arbeitskopie ohne Git.
 
 ## 9. Chronik (was schon entschieden / behoben wurde)
 
 1. Projekt aufgebaut: Web-Tool + Python-Renderer, kk7 TMS + Terrarium DEM, A1/A2/A3/A4/Custom,
-   Paletten A/B (A Alpengl?hen als Default, dynamische Heatmap), lokaler kk7-Tile-Mirror, keine Attribution im Bild.
+   Paletten A/B (A Alpenglühen als Default, dynamische Heatmap), lokaler kk7-Tile-Mirror, keine Attribution im Bild.
 2. Terrain-Übergänge im Web-Export: DEM-Stitch + Meereshöhe-Füllwert, Hillshade in einem Pass.
 3. Farbthema C auf Rot/Rot-Orange → Orange → Weiß umgestellt (A/B als Heatmap erhalten);
    Schärfe durch farbgetriebene Heatmap statt Glow/Alpha-Boost; Compositing weniger additiv.
@@ -178,7 +182,7 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
    Python `--min-density`), konsistent in Preview, Web-Export und Python-Renderer.
 7. **Bugfix v3:** `A4` fehlte in `FORMATS` in `web\app.js` → `TypeError` beim Start/Export
    (Export funktionierte nicht mehr). Ergänzt, Format-Fallback + Fehleranzeige im Export,
-   alte A1/300-Texte entfernt, `?v=3`-Cache-Buster und `serve-nocache.py` eingeführt.
+   alte A1/300-Texte entfernt, `?v=8`-Cache-Buster und `serve-nocache.py` eingeführt.
 8. **Verifikation v3:** `py_compile` aller `.py`-Dateien ok; im Browser A4/150-D defaults,
    PNG-Export (`1754×1240px`) und PDF-Export (`297×210 mm`) erfolgreich, keine JS-Fehler.
 9. **v4:** Amber → **A „Alpenglühen“** (Default), **B „Gletscher“**, altes Alpenglühen entfernt;
@@ -188,3 +192,6 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
 11. **v6:** Palette **D „Aurora“** ergänzt; Vorschau zunächst tile-global gegen Kachelnähte.
 12. **v7:** Heatmap-Parameter entzerrt (`norm/offset/gamma`), volles Farbspektrum; Vorschau als
    Whole-Viewport-Canvas mit identischer dynamischer Heatmap wie Export (Preview ≙ Export, keine Nähte).
+13. **v8:** Dichtequelle ist kk7s Original-Farbschema (Alpha + Farbton Blau→Grün→Gelb→Orange→Rot)
+   → `kk7Density`/`kk7_density` identisch in Web + Python, volles Spektrum, kein Weißlauf; Palette
+   **E „Original (kk7)”** ergänzt; Offscreen-Stitch verhindert das Aufblitzen der Originalfarben.
