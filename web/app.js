@@ -209,24 +209,86 @@
     }
   }
 
-  const SkywaysLayer = L.TileLayer.extend({
-    createTile: function(coords, done) {
-      const tile = L.DomUtil.create('canvas', 'leaflet-tile');
-      const size = this.getTileSize();
-      tile.width = size.x; tile.height = size.y;
-      const ctx = tile.getContext('2d');
-      const z = coords.z;
-      const tmsY = (Math.pow(2, z) - 1) - coords.y;
+  const SkywaysLayer = L.Layer.extend({
+    onAdd(map) {
+      this._map = map;
+      this._canvas = L.DomUtil.create('canvas', 'leaflet-zoom-animated');
+      this._canvas.style.pointerEvents = 'none';
+      this._canvas.style.opacity = String(this.options.opacity ?? 1);
+      map.getPanes().overlayPane.appendChild(this._canvas);
+      this._renderToken = 0;
+      this._reposition = () => {
+        if (this._canvas && this._map) L.DomUtil.setPosition(this._canvas, this._map.containerPointToLayerPoint([0, 0]));
+      };
+      this._redraw = () => this.redraw();
+      map.on('move', this._reposition);
+      map.on('moveend zoomend resize', this._redraw);
+      this.redraw();
+    },
+    onRemove(map) {
+      map.off('move', this._reposition);
+      map.off('moveend zoomend resize', this._redraw);
+      if (this._canvas && this._canvas.parentNode) this._canvas.parentNode.removeChild(this._canvas);
+      this._canvas = null;
+    },
+    setOpacity(v) {
+      if (this._canvas) this._canvas.style.opacity = String(v);
+    },
+    redraw() {
+      if (!this._map || !this._canvas) return;
+      const token = ++this._renderToken;
       (async () => {
-        const img = await fetchImageWithFallback(kk7Urls(z, coords.x, tmsY), 9000);
-        if (img) {
-          try { recolorTrackTile(img, ctx, size.x, size.y, state.palette, state.trackIntensity, state.minDensity); }
-          catch (e) { /* ignore */ }
+        const map = this._map;
+        const canvas = this._canvas;
+        const size = map.getSize();
+        const topLeft = map.containerPointToLayerPoint([0, 0]);
+        L.DomUtil.setPosition(canvas, topLeft);
+        if (canvas.width !== size.x || canvas.height !== size.y) {
+          canvas.width = size.x; canvas.height = size.y;
         }
-        noteTrackTile(!!img);
-        done(null, tile);
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const z = Math.min(map.getZoom(), this.options.maxNativeZoom || 13);
+        const tileSize = 256;
+        const scale = Math.pow(2, map.getZoom() - z);
+        const bounds = map.getPixelBounds();
+        const minTileX = Math.floor(bounds.min.x / scale / tileSize);
+        const maxTileX = Math.floor(bounds.max.x / scale / tileSize);
+        const minTileY = Math.floor(bounds.min.y / scale / tileSize);
+        const maxTileY = Math.floor(bounds.max.y / scale / tileSize);
+        const maxIndex = Math.pow(2, z) - 1;
+
+        // stitch raw kk7 tiles for the whole viewport
+        let any = false;
+        let okCount = 0;
+        for (let ty = minTileY; ty <= maxTileY; ty++) {
+          for (let tx = minTileX; tx <= maxTileX; tx++) {
+            const wrappedX = ((tx % (maxIndex + 1)) + (maxIndex + 1)) % (maxIndex + 1);
+            if (ty < 0 || ty > maxIndex) continue;
+            const tmsY = maxIndex - ty;
+            const img = await fetchImageWithFallback(kk7Urls(z, wrappedX, tmsY), 9000);
+            if (token !== this._renderToken) return; // superseded
+            if (!img) continue;
+            any = true; okCount++;
+            const dx = tx * tileSize * scale - bounds.min.x;
+            const dy = ty * tileSize * scale - bounds.min.y;
+            const dSize = tileSize * scale;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(img, dx, dy, dSize, dSize);
+          }
+        }
+        if (token !== this._renderToken) return;
+        if (any) {
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          // Whole-viewport dynamic heatmap (same as export) => no seams, full spectrum
+          recolorImageData(imageData, state.palette, state.trackIntensity, state.minDensity, true);
+          ctx.putImageData(imageData, 0, 0);
+        }
+        for (let i = 0; i < okCount; i++) noteTrackTile(true);
+        const failed = Math.max(0, (maxTileX - minTileX + 1) * (maxTileY - minTileY + 1) - okCount);
+        for (let i = 0; i < failed; i++) noteTrackTile(false);
       })();
-      return tile;
     }
   });
 
@@ -336,15 +398,15 @@
         const s = clamp(raw * intensity, 0, 1);
         let t;
         if (dynamicLocal && local) {
-          // Export/full-image: normalize by local overlap density so dense areas don't all go white
+          // Normalize by local overlap density so dense areas don't all go white
           const loc = sampleLocal(local, x, y, w, h);
-          const norm = Math.max(0.10, p95 * 0.55 + loc * 1.35);
-          const adaptive = clamp(s / (norm + 0.12), 0, 1);
-          t = Math.pow(adaptive, 0.78); // white only near true local peaks
+          const norm = Math.max(0.15, p95 * 0.70 + loc * 0.75);
+          const adaptive = clamp(s / (norm + 0.22), 0, 1);
+          t = Math.pow(adaptive, 0.92); // spread full spectrum; white only at true local peaks
         } else {
-          // Preview tiles: tile-independent global curve (no seams at tile borders)
-          t = Math.pow(s, 0.82);
-          t = t / (t + 0.55) * 1.55; // soft shoulder: keeps midtones colorful, limits white blowout
+          // Fallback global curve (tile-independent)
+          t = Math.pow(clamp(s, 0, 1), 1.25);
+          t = t / (t + 0.45) * 1.45;
           t = clamp(t, 0, 1);
         }
         const col = paletteColor(stops, t);
@@ -361,11 +423,14 @@
   const tracksLayer = new SkywaysLayer({
     opacity: 1.0,
     maxNativeZoom: 13,
-    maxZoom: 19,
     attribution: 'Tracks: <a href="https://thermal.kk7.ch/" target="_blank">thermal.kk7.ch</a> (CC BY-NC-SA 4.0) | Terrain: AWS Terrarium / SRTM'
   }).addTo(map);
 
-  function refreshTracks() { tracksLayer.redraw(); }
+  let refreshTimer = null;
+  function refreshTracks() {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => tracksLayer.redraw(), 60);
+  }
 
   function updateFrameVisibility() {
     $('print-frame').classList.toggle('hidden', !$('showFrame').checked);

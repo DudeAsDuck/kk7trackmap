@@ -141,7 +141,7 @@ def _local_norm(raw: np.ndarray) -> np.ndarray:
     nz = blurred[blurred > 0.001]
     p95 = float(np.percentile(nz, 95)) if nz.size else 0.2
     p95 = max(0.08, p95)
-    norm_small = np.maximum(0.10, p95 * 0.55 + blurred * 1.35)
+    norm_small = np.maximum(0.15, p95 * 0.70 + blurred * 0.75)
     gy = (np.arange(h) * (sh - 1) / max(1, h - 1)).astype(np.float32)
     gx = (np.arange(w) * (sw - 1) / max(1, w - 1)).astype(np.float32)
     y0 = np.floor(gy).astype(np.int32); y1 = np.clip(y0 + 1, 0, sh - 1); ty = (gy - y0)[:, None]
@@ -179,10 +179,10 @@ def recolor_tracks(
 
     # Dynamic heatmap: adapt threshold to local overlap density
     norm = _local_norm(raw)
-    adaptive = np.clip(strength / (norm + 0.12), 0.0, 1.0)
+    adaptive = np.clip(strength / (norm + 0.22), 0.0, 1.0)
 
-    # Color curve: keep midtones colorful; white only near true local peaks
-    t = np.power(adaptive, float(gamma))
+    # Spread full spectrum; white only near true local peaks
+    t = np.power(adaptive, 0.92)
     color = _interp_palette(pal["stops"], t) / 255.0
 
     # Keep alpha close to original for crisp edges; small boost only for very dense spots
