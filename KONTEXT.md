@@ -1,7 +1,7 @@
 # kk7trackmap — Projekt-Kontext & Handover
 
 > Diese Datei enthält den vollständigen Kontext zum Projekt, damit alle Entscheidungen, Defaults,
-> Datenquellen und Bedienhinweise jederzeit an einem Ort nachlesbar sind. Stand: 27.12.2026 (v5).
+> Datenquellen und Bedienhinweise jederzeit an einem Ort nachlesbar sind. Stand: 27.12.2026 (v6).
 > Kurzanleitung für die tägliche Nutzung steht in `README.md`.
 
 ---
@@ -42,36 +42,52 @@ zum Drucken – plus ein einfaches **Web-Auswahltool** zur Ausschnittswahl und z
 - Projekt ist **privat / nicht-kommerziell**; jede Weiterverbreitung abgeleiteter Karten muss die
   kk7-Lizenz beachten.
 
-## 4. Aktuelle Defaults (Stand v5)
+## 4. Aktuelle Defaults (Stand v6)
 
 | Einstellung | Wert |
 |---|---|
 | Format / Orientierung / DPI | **A4 quer / 150 dpi** → 1754 × 1240 px |
-| Palette | **C „Amber (Heat)“** (tiefes Rot → Rot-Orange → Orange → Weiß) |
+| Palette | **A „Alpenglühen“** (tiefes Rot → Rot-Orange → Orange → Weiß; vormals Amber) |
 | Track-Intensität | **100 %** (Schieberegler 40–180 %) |
 | Schwache Spuren ausblenden (`minDensity`) | **10 %** (Schieberegler 0–40 %, `0.10` in Config/CLI) |
 | Ausschnitt (Web) | Zentrum `[46.55, 9.9]`, Zoom 8, Druckrahmen = Exportausschnitt |
 | BBox (Python-Default) | `5.8,44.5,14.4,48.6` (W,S,E,N) |
 | Terrain / Tracks / Rahmen | alle an |
 
-**Paletten (beide wählbar, identisch in Web + Python):**
-- **C „Amber (Heat)“ (Default):** `#6e140a` → `#b4280a` → `#eb5510` → `#ff8c1a` → `#ffbe46` → `#fffaf5`
+**Paletten (wählbar, identisch in Web + Python):**
+- **A „Alpenglühen“ (Default, vormals Amber):** `#6e140a` → `#b4280a` → `#eb5510` → `#ff8c1a` → `#ffbe46` → `#fffaf5`
   (selten = tiefes Rot/Rot-Orange, häufig = sattes Orange, Maximum = Weiß).
-- **A „Alpenglühen“:** dunkles Rot/Orange → Gold-Orange → Magenta → Weißrosa.
-- **B „Gletscher“:** dunkles Teal → Cyan → Türkis → Limette → Weiß.
+- **B „Gletscher“:** `#081c46` → `#143c8c` → `#286ed2` → `#5aaaff` → `#aad7ff` → `#f5faff`
+  (wenig = tiefes Blau, mehr = helleres Blau, Maximum = Weiß).
+- **D „Aurora“:** `#5a0a46` → `#c21896` → `#d14bd2` → `#8a7cec` → `#5fb7f0` → `#86eadf` → `#e9fff8`
+  (wenig = dunkles Magenta, mehr = Violett/Blau, Maximum = Cyan/Mint/Weiß).
+- `C` wird als Alias für `A` akzeptiert (alte Configs/CLI).
 
-**Recolor-Logik (Web `recolorImageData` / Python `recolor_tracks`):**
+**Statischer Tile-Mirror:**
+- `web/tiles/skyways_all_all/{z}/{x}/{tmsY}.png` enthält z6–z11 für die Default-Alpen-BBox
+  (`5.8,44.5,14.4,48.6`; 2381 Dateien, ~193 MB; `src/fetch_kk7_tiles.py` zum Aktualisieren).
+- Lade-Reihenfolge Web + Python: **lokaler Mirror → direkt kk7 → weserv-Proxy**.
+- Grund: `thermal.kk7.ch` blockt Browser-Anfragen von `dudeasduck.github.io` (403/CORS);
+  der Mirror macht GitHub Pages unabhängig davon.
+
+**Recolor-Logik / dynamische Heatmap (Web `recolorImageData` / Python `recolor_tracks`):**
 - `raw = max(alpha, luminance)` aus dem kk7-Tile; Pixel mit `raw < minDensity` → transparent.
-- `s = clamp(raw * intensity, 0, 1)`; `t = s^0.60` → Palettenfarbe.
-- Ausgabe-Alpha = `alpha * (0.85 + 0.35*t)` (nah am Original → scharfe Linien, kein Glow).
-- Compositing: überwiegend normales Alpha-Compositing, nur bei sehr dichten Pixeln leichter additiver Anteil.
+- **Vorschau (einzelne Tiles):** tile-unabhängige globale Kurve (`t = s^0.82` + Soft-Shoulder),
+  damit keine sichtbaren Kachelgrenzen entstehen.
+- **Export (Web + Python, Gesamtbild):** lokales Dichtefeld (downscale ~1/8, 2× Box-Blur) +
+  globales p95 liefern adaptiven Schwellwert `norm = max(0.10, p95*0.55 + loc*1.35)`;
+  `adaptive = clamp(s / (norm + 0.12), 0, 1)`; `t = adaptive^0.78`. Weiß nur bei echten
+  lokalen Spitzen (kein Weißlauf).
+- Ausgabe-Alpha = `alpha * (0.80 + 0.28*t)` (nah am Original → scharfe Linien, kein Glow).
+- Web-Export stitcht alle Track-Tiles und wendet die dynamische Heatmap **einmal über den
+  gesamten Export** an (identisch zum Python-Renderer, keine Kachel-Nähte).
 
 ## 5. Projektstruktur
 
 ```
 C:\repos\kk7 map\
   web\
-    index.html        # UI (Format/DPI/Palette/Filter/Export), Defaults A4+150, Cache-Buster ?v=5
+    index.html        # UI (Format/DPI/Palette/Filter/Export), Defaults A4+150, Cache-Buster ?v=6
     style.css         # Dark-UI, Rahmen, Paletten-Swatches, Versionslabel
     app.js            # Leaflet-Karte, Hillshade, Track-Recolor, Druckrahmen, PNG/PDF-Export, Config-Export
     tiles/skyways_all_all/  # statischer kk7-Tile-Mirror (z6?z11, Default-BBox)
@@ -151,7 +167,7 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
 
 ## 9. Chronik (was schon entschieden / behoben wurde)
 
-1. Projekt aufgebaut: Web-Tool + Python-Renderer, kk7 TMS + Terrarium DEM, A1/A2/A3/Custom,
+1. Projekt aufgebaut: Web-Tool + Python-Renderer, kk7 TMS + Terrarium DEM, A1/A2/A3/A4/Custom,
    Paletten A/B (A Alpengl?hen als Default, dynamische Heatmap), lokaler kk7-Tile-Mirror, keine Attribution im Bild.
 2. Terrain-Übergänge im Web-Export: DEM-Stitch + Meereshöhe-Füllwert, Hillshade in einem Pass.
 3. Farbthema C auf Rot/Rot-Orange → Orange → Weiß umgestellt (A/B als Heatmap erhalten);

@@ -36,6 +36,18 @@ PALETTES = {
             (1.00, (245, 250, 255)),
         ],
     },
+    "D": {  # Aurora: magenta -> violet -> blue -> cyan/mint -> white
+        "name": "Aurora",
+        "stops": [
+            (0.00, (90, 10, 70)),
+            (0.15, (194, 24, 150)),
+            (0.32, (209, 75, 210)),
+            (0.50, (138, 124, 236)),
+            (0.68, (95, 183, 240)),
+            (0.84, (134, 234, 223)),
+            (1.00, (233, 255, 248)),
+        ],
+    },
 }
 # Backward compat for old configs (Amber -> Alpenglühen)
 PALETTES["C"] = PALETTES["A"]

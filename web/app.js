@@ -19,6 +19,7 @@
   const PALETTES = {
     A: { name: 'Alpenglühen', stops: [[0, [110,20,10]], [0.12,[180,40,10]], [0.30,[235,85,15]], [0.55,[255,140,25]], [0.78,[255,190,70]], [1,[255,250,245]]] },
     B: { name: 'Gletscher',   stops: [[0, [8,28,70]], [0.18,[20,60,140]], [0.38,[40,110,210]], [0.60,[90,170,255]], [0.80,[170,215,255]], [1,[245,250,255]]] },
+    D: { name: 'Aurora',      stops: [[0, [90,10,70]], [0.15,[194,24,150]], [0.32,[209,75,210]], [0.50,[138,124,236]], [0.68,[95,183,240]], [0.84,[134,234,223]], [1,[233,255,248]]] },
   };
   PALETTES.C = PALETTES.A; // backward compat for old configs
 
@@ -251,7 +252,8 @@
     const g = c.getContext('2d');
     g.drawImage(img, 0, 0, w, h);
     const data = g.getImageData(0, 0, w, h);
-    recolorImageData(data, paletteKey, intensity, minDensity);
+    // Preview tiles: use global (tile-independent) curve to avoid visible tile seams.
+    recolorImageData(data, paletteKey, intensity, minDensity, false);
     ctx.putImageData(data, 0, 0);
   }
 
@@ -315,13 +317,13 @@
     return a*(1-tx)*(1-ty) + b*tx*(1-ty) + c*(1-tx)*ty + dd*tx*ty;
   }
 
-  function recolorImageData(data, paletteKey, intensity, minDensity) {
+  function recolorImageData(data, paletteKey, intensity, minDensity, dynamicLocal = true) {
     const d = data.data;
     const w = data.width, h = data.height;
     const stops = (PALETTES[paletteKey] || PALETTES.A).stops;
     const minD = clamp(minDensity || 0, 0, 1);
-    const local = buildLocalDensity(d, w, h);
-    const p95 = local.p95;
+    const local = dynamicLocal ? buildLocalDensity(d, w, h) : null;
+    const p95 = local ? local.p95 : 0.2;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = (y * w + x) * 4;
@@ -332,12 +334,19 @@
         const raw = Math.max(a, lum);
         if (raw < minD) { d[i] = d[i+1] = d[i+2] = d[i+3] = 0; continue; }
         const s = clamp(raw * intensity, 0, 1);
-        // Dynamic heatmap: normalize by local overlap density so dense areas don't all go white
-        const loc = sampleLocal(local, x, y, w, h);
-        const norm = Math.max(0.10, p95 * 0.55 + loc * 1.35);
-        const adaptive = clamp(s / (norm + 0.12), 0, 1);
-        // color curve: keep midtones colorful; white only near true local peaks
-        const t = Math.pow(adaptive, 0.78);
+        let t;
+        if (dynamicLocal && local) {
+          // Export/full-image: normalize by local overlap density so dense areas don't all go white
+          const loc = sampleLocal(local, x, y, w, h);
+          const norm = Math.max(0.10, p95 * 0.55 + loc * 1.35);
+          const adaptive = clamp(s / (norm + 0.12), 0, 1);
+          t = Math.pow(adaptive, 0.78); // white only near true local peaks
+        } else {
+          // Preview tiles: tile-independent global curve (no seams at tile borders)
+          t = Math.pow(s, 0.82);
+          t = t / (t + 0.55) * 1.55; // soft shoulder: keeps midtones colorful, limits white blowout
+          t = clamp(t, 0, 1);
+        }
         const col = paletteColor(stops, t);
         d[i] = col[0];
         d[i+1] = col[1];
