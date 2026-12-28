@@ -25,6 +25,8 @@ FORMATS_MM = {
     "A2": (594.0, 420.0),
     "A3": (420.0, 297.0),
     "A4": (297.0, 210.0),
+    "16X9": (480.0, 270.0),
+    "21X9": (420.0, 180.0),
 }
 
 # Default: Annecy (west) to Schladming (east), incl. Tolmin. North/south padded to fit A1 landscape.
@@ -204,7 +206,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Build a dark Alps poster from kk7 skyways + terrain hillshade")
     p.add_argument("--config", help="JSON config (from web tool)")
     p.add_argument("--bbox", help="W,S,E,N lon/lat")
-    p.add_argument("--format", default="A4", choices=["A1", "A2", "A3", "A4", "custom"])
+    p.add_argument("--format", default="A4", choices=["A1", "A2", "A3", "A4", "16x9", "21x9", "16X9", "21X9", "custom"])
     p.add_argument("--orientation", default="landscape", choices=["landscape", "portrait"])
     p.add_argument("--width-mm", type=float)
     p.add_argument("--height-mm", type=float)

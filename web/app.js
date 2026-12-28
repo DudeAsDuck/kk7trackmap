@@ -14,12 +14,14 @@
     A2: { w: 594, h: 420 },
     A3: { w: 420, h: 297 },
     A4: { w: 297, h: 210 },
+    '16x9': { w: 480, h: 270 },
+    '21x9': { w: 420, h: 180 },
   };
 
   const PALETTES = {
     A: { name: 'Alpenglühen', stops: [[0, [110,20,10]], [0.12,[180,40,10]], [0.30,[235,85,15]], [0.55,[255,140,25]], [0.78,[255,190,70]], [1,[255,250,245]]] },
-    B: { name: 'Gletscher',   stops: [[0, [8,28,70]], [0.18,[20,60,140]], [0.38,[40,110,210]], [0.60,[90,170,255]], [0.80,[170,215,255]], [1,[245,250,255]]] },
-    D: { name: 'Aurora',      stops: [[0, [90,10,70]], [0.15,[194,24,150]], [0.32,[209,75,210]], [0.50,[138,124,236]], [0.68,[95,183,240]], [0.84,[134,234,223]], [1,[233,255,248]]] },
+    B: { name: 'Gletscher',   stops: [[0, [245,250,255]], [0.20,[170,215,255]], [0.40,[90,170,255]], [0.62,[40,110,210]], [0.82,[20,60,140]], [1,[8,28,70]]] },
+    D: { name: 'Aurora',      stops: [[0, [233,255,248]], [0.16,[134,234,223]], [0.32,[95,183,240]], [0.50,[138,124,236]], [0.68,[209,75,210]], [0.85,[194,24,150]], [1,[90,10,70]]] },
     E: { name: 'Original',    stops: [[0, [5,16,94]], [0.25,[0,24,235]], [0.50,[0,60,244]], [0.60,[15,173,246]], [0.70,[65,239,200]], [0.78,[110,253,151]], [0.86,[246,215,12]], [0.94,[255,97,0]], [1,[224,20,0]]] },
   };
   PALETTES.C = PALETTES.A; // backward compat for old configs
@@ -73,7 +75,8 @@
     $('frameLabel').textContent = `${$('format').value.toUpperCase()} ${$('orientation').value === 'landscape' ? 'quer' : 'hoch'} · ${dpi} dpi · ${Math.round(wmm)}×${Math.round(hmm)} mm`;
 
     const frame = document.querySelector('.frame-border');
-    const panelW = window.innerWidth <= 900 ? 0 : 360;
+    const panelHidden = $('app').classList.contains('panel-collapsed');
+    const panelW = panelHidden || window.innerWidth <= 900 ? 0 : 360;
     const availW = window.innerWidth - panelW - 80;
     const availH = window.innerHeight - (window.innerWidth <= 900 ? 0.42 * window.innerHeight + 80 : 80);
     const aspect = w / h;
@@ -612,7 +615,8 @@
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    // Keep the object URL alive long enough for large wallpaper PNG downloads to start.
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
   }
 
   // Minimal single-image PDF builder (no deps). Embeds JPEG.
@@ -740,6 +744,15 @@
     $('exportPng').addEventListener('click', () => exportImage('png'));
     $('exportPdf').addEventListener('click', () => exportImage('pdf'));
     $('copyConfig').addEventListener('click', copyConfig);
+
+    const setPanelCollapsed = (collapsed) => {
+      $('app').classList.toggle('panel-collapsed', collapsed);
+      updateUi();
+      map.invalidateSize();
+      if (collapsed) $('panelShow').focus(); else $('panelHide').focus();
+    };
+    $('panelHide').addEventListener('click', () => setPanelCollapsed(true));
+    $('panelShow').addEventListener('click', () => setPanelCollapsed(false));
 
     window.addEventListener('resize', updateUi);
   }

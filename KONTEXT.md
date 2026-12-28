@@ -1,7 +1,7 @@
 # kk7trackmap — Projekt-Kontext & Handover
 
 > Diese Datei enthält den vollständigen Kontext zum Projekt, damit alle Entscheidungen, Defaults,
-> Datenquellen und Bedienhinweise jederzeit an einem Ort nachlesbar sind. Stand: 28.12.2026 (v8).
+> Datenquellen und Bedienhinweise jederzeit an einem Ort nachlesbar sind. Stand: 28.12.2026 (v9).
 > Kurzanleitung für die tägliche Nutzung steht in `README.md`.
 
 ---
@@ -42,11 +42,11 @@ zum Drucken – plus ein einfaches **Web-Auswahltool** zur Ausschnittswahl und z
 - Projekt ist **privat / nicht-kommerziell**; jede Weiterverbreitung abgeleiteter Karten muss die
   kk7-Lizenz beachten.
 
-## 4. Aktuelle Defaults (Stand v6)
+## 4. Aktuelle Defaults (Stand v9)
 
 | Einstellung | Wert |
 |---|---|
-| Format / Orientierung / DPI | **A4 quer / 150 dpi** → 1754 × 1240 px |
+| Format / Orientierung / DPI | **A4 quer / 150 dpi** → 1754 × 1240 px (zusätzlich 16:9 / 21:9 Wallpaper, quer/hoch) |
 | Palette | **A „Alpenglühen“** (tiefes Rot → Rot-Orange → Orange → Weiß; vormals Amber) |
 | Track-Intensität | **100 %** (Schieberegler 40–180 %) |
 | Schwache Spuren ausblenden (`minDensity`) | **10 %** (Schieberegler 0–40 %, `0.10` in Config/CLI) |
@@ -57,10 +57,10 @@ zum Drucken – plus ein einfaches **Web-Auswahltool** zur Ausschnittswahl und z
 **Paletten (wählbar, identisch in Web + Python):**
 - **A „Alpenglühen“ (Default, vormals Amber):** `#6e140a` → `#b4280a` → `#eb5510` → `#ff8c1a` → `#ffbe46` → `#fffaf5`
   (selten = tiefes Rot/Rot-Orange, häufig = sattes Orange, Maximum = Weiß).
-- **B „Gletscher“:** `#081c46` → `#143c8c` → `#286ed2` → `#5aaaff` → `#aad7ff` → `#f5faff`
-  (wenig = tiefes Blau, mehr = helleres Blau, Maximum = Weiß).
-- **D „Aurora“:** `#5a0a46` → `#c21896` → `#d14bd2` → `#8a7cec` → `#5fb7f0` → `#86eadf` → `#e9fff8`
-  (wenig = dunkles Magenta, mehr = Violett/Blau, Maximum = Cyan/Mint/Weiß).
+- **B „Gletscher“ (umgedreht):** `#f5faff` → `#aad7ff` → `#5aaaff` → `#286ed2` → `#143c8c` → `#081c46`
+  (wenig = Weiß/Eisblau, mehr = sattes Blau, Maximum = tiefes Blau).
+- **D „Aurora“ (umgedreht):** `#e9fff8` → `#86eadf` → `#5fb7f0` → `#8a7cec` → `#d14bd2` → `#c21896` → `#5a0a46`
+  (wenig = Mint/Weiß, mehr = Blau/Violett, Maximum = dunkles Magenta).
 - **E „Original (kk7)“:** `#05105e` → `#0018eb` → `#0fadf6` → `#41efc8` → `#6efd97` → `#f6d70c` → `#ff6101` → `#e01400`
   (die kk7-Originalskala: wenig = tiefes Blau, dann Grün/Gelb/Orange, Maximum = Rot).
 - `C` wird als Alias für `A` akzeptiert (alte Configs/CLI).
@@ -91,7 +91,7 @@ zum Drucken – plus ein einfaches **Web-Auswahltool** zur Ausschnittswahl und z
 ```
 C:\repos\kk7 map\
   web\
-    index.html        # UI (Format/DPI/Palette A/B/D/E/Filter/Export), Defaults A4+150, Cache-Buster ?v=8
+    index.html        # UI (Format/DPI/Palette A/B/D/E/Filter/Export), Defaults A4+150, Cache-Buster ?v=9
     style.css         # Dark-UI, Rahmen, Paletten-Swatches, Versionslabel
     app.js            # Leaflet-Karte, Hillshade, Track-Recolor, Druckrahmen, PNG/PDF-Export, Config-Export
     tiles/skyways_all_all/  # statischer kk7-Tile-Mirror (z6–z11, Default-BBox)
@@ -122,7 +122,9 @@ Repo: `https://github.com/DudeAsDuck/kk7trackmap.git`
 - Alternativ manuell: `py -3 serve-nocache.py` oder `python -m http.server 8000 --directory web`.
 - Karte verschieben/zoomen → Druckrahmen zeigt exakt den Exportausschnitt.
 - Optionen wählen → **Export PNG** oder **Export PDF**, oder **Render-Config kopieren** (JSON für den Python-Renderer).
-- Panel zeigt `v8 · Default A4 / 150 dpi`, Rahmen-Label und Pixelgröße.
+- Panel zeigt `v9 · Default A4 / 150 dpi`, Rahmen-Label und Pixelgröße.
+- Einstellungen-Leiste über `✕` ausblendbar (ganze Karte sichtbar), `⚙ Einstellungen` blendet sie wieder ein;
+  Checkboxen + beide Regler stecken per Default eingeklappt unter **„Weitere Einstellungen”**.
 
 ### Python-Renderer (garantierte Druckqualität)
 ```bat
@@ -153,7 +155,7 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
 - **PDF:** im Browser ein minimaler eingebetteter JPEG-PDF-Builder (`buildSimplePdf`, ohne Dependencies);
   im Python-Renderer Pillow-PDF mit DPI-Metadaten.
 - **Cache:** `serve-nocache.py` sendet `Cache-Control: no-store, no-cache, must-revalidate, max-age=0`
-  sowie `Pragma/Expires`; zus?tzlich `style.css?v=8` und `app.js?v=8` in `index.html`.
+  sowie `Pragma/Expires`; zus?tzlich `style.css?v=9` und `app.js?v=9` in `index.html`.
 
 ## 8. Bekannte Grenzen & Troubleshooting
 
@@ -165,7 +167,7 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
 - **GitHub Pages:** deployt nur bei Push auf `main`; solange nicht gepusht wurde, zeigt die
   Pages-URL den alten Stand (lokal immer `start-web.cmd` nutzen).
 - **Veraltete Version im Browser:** Früher kam es bei `http://localhost:8000/` zu gecachtem
-  `index.html`/`app.js` (unter `/?v=2` sah es anders aus). Behoben durch No-Cache-Server + `?v=8`.
+  `index.html`/`app.js` (unter `/?v=2` sah es anders aus). Behoben durch No-Cache-Server + `?v=9`.
 - **Harmloser Konsolenfehler:** `favicon.ico` 404 (keine Favicon-Datei vorhanden) – ohne Auswirkung.
 - **Repo:** `C:\repos\kk7_print` (Git, Push auf `main` → GitHub Pages); `C:\repos\kk7 map` ist eine lokale Arbeitskopie ohne Git.
 
@@ -195,3 +197,7 @@ Config wählt `build_poster.py` automatisch den niedrigsten ausreichenden Zoom (
 13. **v8:** Dichtequelle ist kk7s Original-Farbschema (Alpha + Farbton Blau→Grün→Gelb→Orange→Rot)
    → `kk7Density`/`kk7_density` identisch in Web + Python, volles Spektrum, kein Weißlauf; Palette
    **E „Original (kk7)”** ergänzt; Offscreen-Stitch verhindert das Aufblitzen der Originalfarben.
+14. **v9:** Formate **16:9 Wallpaper** / **21:9 Ultrawide** (quer/hoch, Web + Python);
+    Paletten **B Gletscher** und **D Aurora** umgedreht (wenig = hell, viele = dunkel/blau bzw.
+    Magenta; A und E unverändert); ein-/ausblendbare Einstellungen-Leiste + Standard-eingeklappte
+    „Weitere Einstellungen” (Checkboxen + Regler); Cache-Buster `?v=9`.

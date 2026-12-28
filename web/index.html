@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>kk7trackmap – Alps Print Tool</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <div id="app">
@@ -17,11 +17,18 @@
       </div>
     </div>
 
+    <button id="panelShow" class="panel-show" type="button" title="Einstellungen einblenden">⚙ Einstellungen</button>
+
     <aside id="panel">
       <div class="brand">
-        <div class="brand-title">kk7trackmap</div>
-        <div class="brand-sub">Alpen · Flugspuren · Dark Print</div>
-        <div class="version">v8 · Default A4 / 150 dpi</div>
+        <div class="brand-row">
+          <div>
+            <div class="brand-title">kk7trackmap</div>
+            <div class="brand-sub">Alpen · Flugspuren · Dark Print</div>
+          </div>
+          <button id="panelHide" class="btn-icon" type="button" title="Einstellungen ausblenden" aria-label="Einstellungen ausblenden">✕</button>
+        </div>
+        <div class="version">v9 · Default A4 / 150 dpi</div>
       </div>
 
       <div class="group">
@@ -32,6 +39,8 @@
             <option value="A2">A2</option>
             <option value="A3">A3</option>
             <option value="A4" selected>A4</option>
+            <option value="16x9">16:9 Wallpaper</option>
+            <option value="21x9">21:9 Ultrawide</option>
             <option value="custom">Custom</option>
           </select>
           <select id="orientation">
@@ -81,22 +90,24 @@
         </div>
       </div>
 
-      <div class="group">
-        <label class="label">Ansicht</label>
-        <div class="row wrap">
-          <label class="check"><input type="checkbox" id="showTerrain" checked> Terrain/Hillshade</label>
-          <label class="check"><input type="checkbox" id="showTracks" checked> Tracks</label>
-          <label class="check"><input type="checkbox" id="showFrame" checked> Druckrahmen</label>
+      <details class="group more">
+        <summary class="label more-summary">Weitere Einstellungen</summary>
+        <div class="more-body">
+          <div class="row wrap">
+            <label class="check"><input type="checkbox" id="showTerrain" checked> Terrain/Hillshade</label>
+            <label class="check"><input type="checkbox" id="showTracks" checked> Tracks</label>
+            <label class="check"><input type="checkbox" id="showFrame" checked> Druckrahmen</label>
+          </div>
+          <div class="row">
+            <label class="label small">Track-Intensität</label>
+            <input type="range" id="trackIntensity" min="40" max="180" value="100">
+          </div>
+          <div class="row">
+            <label class="label small">Schwache Spuren ausblenden</label>
+            <input type="range" id="minDensity" min="0" max="40" value="10">
+          </div>
         </div>
-                <div class="row">
-          <label class="label small">Track-Intensität</label>
-          <input type="range" id="trackIntensity" min="40" max="180" value="100">
-        </div>
-        <div class="row">
-          <label class="label small">Schwache Spuren ausblenden</label>
-          <input type="range" id="minDensity" min="0" max="40" value="10">
-        </div>
-      </div>
+      </details>
 
       <div class="group">
         <label class="label">Export</label>
@@ -121,7 +132,7 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
 

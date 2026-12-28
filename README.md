@@ -13,9 +13,10 @@ Dark-mode poster map of the Alps showing paragliding flight tracks, based on [kk
 - **Interactive web map** (`/web`) — pan/zoom the Alps like the real map, pick your excerpt, choose format and palette, export as **PNG** or **PDF**.
 - **Dark terrain basemap** — hillshade/shaded relief (no labels) so mountain structure stays readable.
 - **Flight tracks** — kk7 `skyways_all_all` tracks, recolored for dark background.
-- **Palettes** (switchable): **A "Alpenglühen"** (deep red/orange → white heatmap, default; formerly Amber), **B "Gletscher"** (deep blue → light blue → white), **D "Aurora"** (magenta → violet → cyan/mint → white), **E "Original (kk7)"** (deep blue → green → yellow → orange → red).
+- **Palettes** (switchable): **A "Alpenglühen"** (deep red/orange → white heatmap, default; formerly Amber), **B "Gletscher"** (white/ice blue → deep blue, inverted), **D "Aurora"** (light mint/white → violet → dark magenta, inverted), **E "Original (kk7)"** (deep blue → green → yellow → orange → red).
   All palettes recolor kk7's own density encoding (blue → green → yellow → orange → red), so web preview, web export and Python renderer match and use the full spectrum.
-- **Print formats**: A4 (default), A1, A2, A3, Custom — portrait or landscape — selectable DPI (150/200/300).
+- **Print / wallpaper formats**: A4 (default), A1, A2, A3, **16:9 Wallpaper**, **21:9 Ultrawide**, Custom — portrait or landscape — selectable DPI (150/200/300).
+- **UI**: collapsible settings bar to see the full map; checkboxes and sliders tucked into a **"Weitere Einstellungen"** section (closed by default).
 - **Local high-res renderer** (`/src`) — deterministic, guaranteed A1 @ 300 dpi output.
 
 ## Quick start (web tool)
@@ -23,7 +24,7 @@ Dark-mode poster map of the Alps showing paragliding flight tracks, based on [kk
 Run `start-web.cmd` (Windows) — starts a local no-cache server (`serve-nocache.py`) and opens `http://localhost:8000`. Or serve `web/` yourself / use GitHub Pages.
 
 1. Pan/zoom to your desired excerpt (default: Alps, Annecy–Schladming incl. Tolmin).
-2. Pick format (A4 default; A1/A2/A3/Custom), orientation, DPI (150 default), palette, and weak-track filter.
+2. Pick format (A4 default; A1/A2/A3, 16:9 Wallpaper, 21:9 Ultrawide, Custom), orientation, DPI (150 default) and palette. Checkboxes and sliders live under **"Weitere Einstellungen"**; the settings bar can be hidden to view the full map.
 3. Click **Export PNG** or **Export PDF**.
 4. For very large prints (A1 @ 300 dpi) you can also copy the render config and use the local renderer.
 
@@ -59,7 +60,7 @@ Output goes to `out/` (PNG + preview JPG; PDF optional via `--pdf`).
 | Option | Default | Description |
 |---|---|---|
 | `--bbox` | `5.8,44.5,14.4,48.6` | `W,S,E,N` (lon/lat) |
-| `--format` | `A4` | `A4` (default), `A1`, `A2`, `A3`, or `custom` |
+| `--format` | `A4` | `A4` (default), `A1`, `A2`, `A3`, `16x9`, `21x9`, or `custom` |
 | `--width-mm` / `--height-mm` | per format | Custom size (mm) |
 | `--orientation` | `landscape` | `landscape` or `portrait` |
 | `--dpi` | `150` | Output DPI |
